@@ -93,6 +93,18 @@ describe("ocupação, extrato e café", () => {
     expect(H.pernoita({ ...fica, situacaoOrigem: "Cancelada" }, "2026-11-20")).toBe(false);
   });
 
+  it("saída real antes da do sistema: cobra só as noites usadas e não ocupa depois", () => {
+    // Caso real: entrou 13/11, saiu 14/11; o DataHotel rodou diárias em 21 e 22/11 e segue aberto até 23/11.
+    const h = { checkin: "2026-11-13", checkout: "2026-11-23", situacaoOrigem: "Checked-in", diariasLancadas: 64000, valorPago: 21000,
+      diariasDia: { "2026-11-13": 21000, "2026-11-21": 21500, "2026-11-22": 21500 }, checkoutInformado: "2026-11-14" };
+    const v = H.valoresHospedagem(h);
+    expect(v).toMatchObject({ diarias: 1, valorHospedagem: 21000, pendente: 0, saidaReal: "2026-11-14", rodadas: 43000 });
+    expect(H.pernoita(h, "2026-11-13")).toBe(true);
+    expect(H.pernoita(h, "2026-11-20")).toBe(false);
+    // Sem a saída informada, continua como o DataHotel mostra.
+    expect(H.valoresHospedagem({ ...h, checkoutInformado: "" }).pendente).toBe(43000);
+  });
+
   it("extrato: total, pago e pendente; faturado aparece como FATURAR", () => {
     const e = H.extratoDiario("2026-03-03");
     const r1 = e.find((x: any) => x.hospedagem.codigoOrigem === "R1");

@@ -497,3 +497,6 @@ button.linha-item:hover, .linha-comp:hover { background: var(--superficie-alt); 
 .pend-rodape small { font-size: .76rem; color: var(--tinta-media); }
 .pend-rodape span { display: flex; gap: 6px; }
 .pend-item.pend-critico .pend-topo b { color: var(--vermelho); }
+
+/* Saída real informada antes da saída do sistema. */
+.secundario.saida-real { color: var(--pistache-forte); }

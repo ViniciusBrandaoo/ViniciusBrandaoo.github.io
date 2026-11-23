@@ -117,6 +117,16 @@ describe("regras de conferência", () => {
     expect(regra(d, "C15").situacao).toBe("OK");
   });
 
+  it("C15: noites depois da saída real informada não contam como noite sem diária", () => {
+    const d = base();
+    d.inicio = "2026-11-01"; d.fim = "2026-11-05"; d.hoje = "2026-11-06";
+    d.reservas = [{ codigo: "KIK1", checkin: "2026-11-01", checkout: "2026-11-05", apto: "114", situacao: "Checked-in", hospedes: 2, vrTotal: 0, diariaLancada: 0, consumo: 0, recebido: 0 }];
+    d.faturamentoAnalitico.diarias = [{ reserva: "KIK1", dia: "2026-11-01", valor: 21000 }];
+    expect(regra(d, "C15").situacao).toBe("DIVERGENTE");
+    d.saidasInformadas = { KIK1: "2026-11-02" };
+    expect(regra(d, "C15").situacao).toBe("OK");
+  });
+
   it("C12/C13: ocupação e apartamentos em contagens (não em dinheiro)", () => {
     const d = base();
     d.rds = { ocupados: 5, livres: 21, reservados: 0, governanca: 0, bloqueados: 5, receitaDiaria: 0, receitaConsumo: 0 };

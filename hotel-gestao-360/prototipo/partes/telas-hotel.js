@@ -85,6 +85,13 @@
   function exportavel(nome, cab, linhas) { T._export = { nome: nome, cab: cab, linhas: linhas }; }
   function kpis(lista) { return '<div class="grade-kpi">' + lista.map(U.kpiHtml).join("") + "</div>"; }
   function vazio(t, x, a) { return U.vazioHtml(t, x, a); }
+  /** Saída real antes da do sistema: mostra a data e quanto saiu da conta por diárias que rodaram sem o hóspede. */
+  T.saidaTag = function (h, v) {
+    v = v || H.valoresHospedagem(h);
+    if (!v.saidaReal) return "";
+    return '<div class="secundario saida-real">Saiu em ' + L.dataBR(v.saidaReal) + (h.checkoutInformadoFonte ? " (" + U.esc(h.checkoutInformadoFonte) + ")" : "") +
+      (v.rodadas ? " · " + brl(v.rodadas) + " de diárias rodadas fora da conta" : "") + (v.semDetalhe ? " · valor como no DataHotel (sem o valor de cada noite)" : "") + "</div>";
+  };
   function origemTag(r) { return r && r.origem ? '<div class="secundario">' + U.esc(r.origem === "DATAHOTEL" ? "DataHotel" : r.origem) + (r.codigoOrigem ? " · " + U.esc(r.codigoOrigem) : "") + "</div>" : ""; }
   function opcoesFormas() { return Object.keys(H.FORMAS).map(function (k) { return { valor: k, rotulo: H.FORMAS[k].nome }; }); }
   function podeFinanceiro() { return T.temPerfil("DIRECAO", "FINANCEIRO"); }
@@ -102,13 +109,14 @@
       { id: "empresa", rotulo: "Empresa pagadora (se faturado)" },
       { id: "checkin", rotulo: "Check-in", tipo: "data", obrigatorio: true, par: true }, { id: "checkout", rotulo: "Check-out previsto", tipo: "data", obrigatorio: true },
       { id: "checkoutRealizado", rotulo: "Check-out realizado", tipo: "data", par: true }, { id: "status", rotulo: "Situação", tipo: "select", opcoes: ["CONFIRMADA", "HOSPEDADO", "ENCERRADA", "CANCELADA", "NO_SHOW"] },
+      { id: "checkoutInformado", rotulo: "Saída real (quando o sistema rodou diárias a mais)", tipo: "data", par: true }, { id: "checkoutInformadoFonte", rotulo: "Quem avisou / onde" },
       { id: "adultos", rotulo: "Adultos", tipo: "numero", par: true }, { id: "criancas", rotulo: "Crianças", tipo: "numero" },
       { id: "valorDiaria", rotulo: "Valor da diária", tipo: "moeda", par: true }, { id: "consumos", rotulo: "Consumos adicionais", tipo: "moeda" },
       { id: "descontos", rotulo: "Descontos", tipo: "moeda", par: true }, { id: "valorPago", rotulo: "Valor pago", tipo: "moeda" },
       { id: "formaPagamento", rotulo: "Forma de pagamento", tipo: "select", opcoes: [{ valor: "", rotulo: "—" }].concat(opcoesFormas()), par: true },
       { id: "cafeIncluido", rotulo: "Café da manhã", tipo: "select", opcoes: [{ valor: "1", rotulo: "Incluído" }, { valor: "", rotulo: "Não incluído" }] },
       { id: "observacaoInterna", rotulo: "Observação interna", tipo: "textarea" }],
-      ler: function (v) { v.cafeIncluido = !!v.cafeIncluido; if (!v.checkoutRealizado) delete v.checkoutRealizado; return v; } },
+      ler: function (v) { v.cafeIncluido = !!v.cafeIncluido; if (!v.checkoutRealizado) delete v.checkoutRealizado; if (!v.checkoutInformado) { v.checkoutInformado = ""; v.checkoutInformadoFonte = ""; } return v; } },
     cafeAjustes: { titulo: "Ajuste do café (extra autorizado)", campos: [
       { id: "data", rotulo: "Data", tipo: "data", obrigatorio: true, par: true }, { id: "quantidade", rotulo: "Pessoas a mais (ou a menos)", tipo: "numero", obrigatorio: true },
       { id: "apartamento", rotulo: "Apartamento / referência" }, { id: "justificativa", rotulo: "Justificativa", tipo: "textarea", obrigatorio: true }] },
@@ -251,7 +259,7 @@
     ]);
     html += U.painelHtml("Extrato diário de hospedagem", ext.length + " hospedagem(ns) · total " + brl(tot.total) + " · pago " + brl(tot.pago) + " · pendente " + brl(tot.pend), U.tabelaHtml([
       { rotulo: "Apto", conteudo: function (x) { return "<strong>" + U.esc(x.hospedagem.apartamento) + "</strong>"; } },
-      { rotulo: "Hóspede", conteudo: function (x) { var h = x.hospedagem; return '<div class="principal">' + U.esc(h.hospede || "") + '</div><div class="secundario">' + L.dataBR(h.checkin) + " → " + L.dataBR(h.checkoutRealizado || h.checkout) + (h.empresa ? " · " + U.esc(h.empresa) : "") + "</div>" + trocaTag(h) + origemTag(h); } },
+      { rotulo: "Hóspede", conteudo: function (x) { var h = x.hospedagem; return '<div class="principal">' + U.esc(h.hospede || "") + '</div><div class="secundario">' + L.dataBR(h.checkin) + " → " + L.dataBR(h.checkoutRealizado || h.checkout) + (h.empresa ? " · " + U.esc(h.empresa) : "") + "</div>" + T.saidaTag(h, x) + trocaTag(h) + origemTag(h); } },
       { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.hospedagem.valorDiaria ? x.diarias + " × " + brl(x.hospedagem.valorDiaria) : String(x.diarias); } },
       { rotulo: "Total", direita: true, conteudo: function (x) { return '<span class="num">' + brl(x.total) + "</span>"; } },
       { rotulo: "Pago", direita: true, conteudo: function (x) { return '<span class="num">' + brl(x.pago) + "</span>"; } },

@@ -40,7 +40,7 @@ async function hospedagensImportadas(q: Consulta, unidadeId: string, id?: string
             to_char(checkout_real,'YYYY-MM-DD') AS checkout_real, adultos, criancas, cafe_incluido,
             valor_diaria_centavos, consumos_centavos, descontos_centavos, valor_pago_centavos,
             forma_pagamento, situacao_origem, situacao,
-            total_hospedes, diarias, valor_total_centavos, canal_venda, funcionario, diarias_lancadas_centavos,
+            total_hospedes, diarias, valor_total_centavos, canal_venda, funcionario, diarias_lancadas_centavos, diarias_dia,
             -- Apartamentos em que a reserva já apareceu, na ordem das importações: troca de apartamento.
             (SELECT array_agg(x.apto ORDER BY x.primeiro) FROM (
                SELECT l.registro->>'apartamento' AS apto, min(lo.criado_em) AS primeiro
@@ -59,6 +59,7 @@ async function hospedagensImportadas(q: Consulta, unidadeId: string, id?: string
       valorPago: n(r.valor_pago_centavos), formaPagamento: r.forma_pagamento, situacaoOrigem: r.situacao_origem,
       hospedes: r.total_hospedes, diarias: r.diarias, valorTotal: n(r.valor_total_centavos),
       diariasLancadas: n(r.diarias_lancadas_centavos),
+      diariasDia: r.diarias_dia && typeof r.diarias_dia === "object" ? r.diarias_dia : undefined,
       canalVenda: r.canal_venda, funcionario: r.funcionario,
       aptosAnteriores: Array.isArray(r.aptos_historico) && r.aptos_historico.length > 1 ? (r.aptos_historico as string[]).filter((a) => a !== r.apartamento) : undefined,
       status: r.situacao === "CANCELADA" ? "CANCELADA"

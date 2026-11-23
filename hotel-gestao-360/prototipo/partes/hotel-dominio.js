@@ -303,13 +303,22 @@ H.aplicarImportacao = function (previa, meta) {
 /** Está no hotel na noite de `data`? (Entrou até `data` e sai depois dela.) */
 H.pernoita = function (h, data) {
   if (h.status === "CANCELADA" || h.status === "NO_SHOW" || /cancel|no-?show/i.test(h.situacaoOrigem || "")) return false;
+  if (h.checkoutInformado) return h.checkin <= data && h.checkoutInformado > data;
   var saida = h.checkoutRealizado || h.checkout;
   // Ainda "Checked-in" no DataHotel: o hóspede segue no apto no dia da saída até a recepção fechar a conta.
   if (/^checked-in/i.test(h.situacaoOrigem || "") && !h.checkoutRealizado) return h.checkin <= data && saida >= data;
   return h.checkin <= data && saida > data;
 };
 H.diariasDe = function (h) {
-  return Math.max(1, H.diasEntre(h.checkin, h.checkoutRealizado || h.checkout));
+  return Math.max(1, H.diasEntre(h.checkin, H.saidaReal(h) || h.checkoutRealizado || h.checkout));
+};
+/**
+ * Saída real informada (grupo do WhatsApp ou recepção) quando é ANTES da saída do sistema:
+ * as diárias depois dela "rodaram" sem o hóspede e não entram na conta.
+ */
+H.saidaReal = function (h) {
+  var sist = h.checkoutRealizado || h.checkout;
+  return h.checkoutInformado && (!sist || h.checkoutInformado < sist) ? h.checkoutInformado : null;
 };
 /**
  * Valor total = diárias × tarifa + consumos − descontos. Pendente = total − pago.
@@ -321,12 +330,20 @@ H.valoresHospedagem = function (h) {
   // Prioridade: a diária que o extrato do DataHotel lançou > o total da reserva > tarifa × diárias.
   var hospedagem = typeof h.diariasLancadas === "number" ? h.diariasLancadas
     : typeof h.valorTotal === "number" && !h.valorDiaria ? h.valorTotal : diarias * (h.valorDiaria || 0);
+  // Saída real antes da do sistema: vale só o que o DataHotel lançou nas noites usadas.
+  var saidaReal = H.saidaReal(h), rodadas = 0;
+  if (saidaReal && h.diariasDia) {
+    var usadas = 0;
+    Object.keys(h.diariasDia).forEach(function (dia) { if (dia < saidaReal) usadas += h.diariasDia[dia]; else rodadas += h.diariasDia[dia]; });
+    hospedagem = usadas;
+  }
   var total = hospedagem + (h.consumos || 0) - (h.descontos || 0);
   var pago = h.valorPago || 0;
   var pendente = Math.max(0, total - pago);
   var situacao = total === 0 ? "SEM_VALOR" : pendente === 0 ? "QUITADA"
     : (h.formaPagamento === "FATURADO" || h.empresa) ? "FATURAR" : "PENDENTE";
-  return { diarias: diarias, valorHospedagem: hospedagem, total: total, pago: pago, pendente: pendente, situacao: situacao };
+  return { diarias: diarias, valorHospedagem: hospedagem, total: total, pago: pago, pendente: pendente, situacao: situacao,
+    saidaReal: saidaReal, rodadas: rodadas, semDetalhe: !!(saidaReal && !h.diariasDia) };
 };
 
 H.ocupacao = function (data) {

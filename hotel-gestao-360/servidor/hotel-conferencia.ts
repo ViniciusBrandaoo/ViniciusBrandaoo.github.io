@@ -45,6 +45,17 @@ export async function historicoAptos(): Promise<{ codigo: string; apto: string; 
       WHERE lo.tipo = 'hospedagens' AND l.situacao <> 'REJEITADO' AND l.codigo_origem IS NOT NULL AND l.registro ? 'apartamento'`);
 }
 
+/** Saída real informada (grupo do WhatsApp ou recepção) por reserva, gravada como complemento da hospedagem. */
+export async function saidasInformadas(): Promise<Record<string, string>> {
+  const r = await consultar<{ codigo: string; saida: string }>(
+    `SELECT h.codigo_origem AS codigo, r.dados->>'checkoutInformado' AS saida
+       FROM hotel_registros r JOIN hotel_hospedagens h ON h.id::text = r.id
+      WHERE r.colecao = 'hospedagens' AND NOT r.excluido AND r.dados ? 'checkoutInformado' AND h.codigo_origem IS NOT NULL`);
+  const out: Record<string, string> = {};
+  for (const x of r) if (x.saida && /^\d{4}-\d{2}-\d{2}$/.test(x.saida)) out[x.codigo] = x.saida;
+  return out;
+}
+
 export async function executar(ator: Ator, arquivos: ArquivoEnviado[], inicio: string, fim: string): Promise<Record<string, unknown>> {
   if (!arquivos.length) throw erro(400, "Envie os relatórios exportados do DataHotel (.csv).");
   if (arquivos.length > 30) throw erro(400, "No máximo 30 arquivos por conferência.");
@@ -57,6 +68,7 @@ export async function executar(ator: Ator, arquivos: ArquivoEnviado[], inicio: s
   const m = montarDados(textos, inicio, fim, fim > hojeSP() ? hojeSP() : fim);
   if (!m.reconhecidos.length) throw erro(422, "Nenhum dos arquivos é um relatório que a conferência conhece. Confira se exportou do DataHotel em CSV.");
   m.dados.historicoAptos = await historicoAptos();
+  m.dados.saidasInformadas = await saidasInformadas();
   const resultados: Resultado[] = conferir(m.dados);
   const r = resumo(resultados);
   // Os 5 relatórios da Direção saem dos mesmos arquivos (o mais recente de cada relatório vale).
@@ -76,6 +88,13 @@ export async function executar(ator: Ator, arquivos: ArquivoEnviado[], inicio: s
          (unidade_id, periodo_inicio, periodo_fim, arquivos, resultado, qtd_ok, qtd_divergente, qtd_atencao, criado_por, relatorios)
        VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10::jsonb) RETURNING id, criado_em`,
       [unidadeId, inicio, fim, JSON.stringify(lista), JSON.stringify(resultados), r.ok, r.divergentes, r.atencao, ator.userId, JSON.stringify(relatorios)]);
+    // Valor de cada noite por reserva (Faturamento Analítico): o sistema cobra só as noites antes da saída real.
+    const porReserva = new Map<string, Record<string, number>>();
+    for (const x of m.dados.faturamentoAnalitico.diarias) { const o = porReserva.get(x.reserva) ?? {}; o[x.dia] = (o[x.dia] ?? 0) + x.valor; porReserva.set(x.reserva, o); }
+    for (const [codigo, dias] of porReserva) {
+      await db.query(`UPDATE hotel_hospedagens SET diarias_dia = COALESCE(diarias_dia, '{}'::jsonb) || $1::jsonb WHERE unidade_id = $2 AND codigo_origem = $3`,
+        [JSON.stringify(dias), unidadeId, codigo]);
+    }
     return {
       id: ins.rows[0]!.id, criadoEm: ins.rows[0]!.criado_em, inicio, fim, resumo: r, resultados,
       naoReconhecidos: m.naoReconhecidos, erros: m.erros, relatorios,

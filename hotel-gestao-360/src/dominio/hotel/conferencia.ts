@@ -225,6 +225,8 @@ export interface DadosConferencia {
   tem?: Partial<Record<Fonte, boolean>>;
   /** Apartamento de cada reserva em cada importação anterior (para achar troca de apartamento). */
   historicoAptos?: VistoApto[];
+  /** Saída real informada por reserva (código → AAAA-MM-DD): noites depois dela não precisam de diária. */
+  saidasInformadas?: Record<string, string>;
 }
 
 /** Transforma as linhas lidas por `lerRelatorioReservasDataHotel` em reservas com valores em centavos. */
@@ -448,7 +450,8 @@ function conferirTudo(d: DadosConferencia): Resultado[] {
       if (noites <= 0) continue;
       const lancadas = d.faturamentoAnalitico.diarias.filter((x) => x.reserva === r.codigo);
       const noitesNoPeriodo = Array.from({ length: noites }, (_, i) => new Date(Date.parse(r.checkin) + i * 86_400_000).toISOString().slice(0, 10)).filter((dia) => noPeriodo(d, dia) && dia < d.hoje);
-      const faltam = noitesNoPeriodo.filter((dia) => !lancadas.some((x) => x.dia === dia));
+      const saida = d.saidasInformadas?.[r.codigo];
+      const faltam = noitesNoPeriodo.filter((dia) => (!saida || dia < saida) && !lancadas.some((x) => x.dia === dia));
       if (faltam.length) erros.push(`${r.codigo} (apto ${r.apto}): sem diária lançada em ${faltam.join(", ")}.`);
     }
     out.push({ regra: "C15", titulo: "Noites sem diária lançada", entre: "Relatório de Reservas × Faturamento Analítico",

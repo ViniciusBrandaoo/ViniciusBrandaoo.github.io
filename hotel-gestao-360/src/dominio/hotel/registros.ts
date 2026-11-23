@@ -91,6 +91,8 @@ export function validarDados(colecao: Colecao, dados: unknown): string[] {
   if (colecao === "hospedagens") {
     const ci = d.checkin, co = d.checkout;
     if (typeof ci === "string" && typeof co === "string" && co < ci) erros.push("Check-out antes do check-in.");
+    const inf = d.checkoutInformado;
+    if (typeof ci === "string" && typeof inf === "string" && inf !== "" && inf < ci) erros.push("A saída real não pode ser antes do check-in.");
   }
   if (colecao === "enxovalMovimentos" && d.quantidade !== undefined && !(Number(d.quantidade) > 0)) {
     erros.push("A quantidade do movimento precisa ser maior que zero.");
