@@ -127,6 +127,17 @@ describe("regras de conferência", () => {
     expect(regra(d, "C13")).toMatchObject({ situacao: "OK", unidade: "un" });
     expect(regra(d, "C12b").situacao).toBe("ATENCAO");
   });
+
+  it("C12: hóspede com saída hoje e ainda sem check-out continua contando como ocupado", () => {
+    const d = base();
+    const r = (codigo: string, apto: string, checkin: string, checkout: string, situacao: string) =>
+      ({ codigo, apto, checkin, checkout, situacao, hospedes: 1, vrTotal: 0, diariaLancada: 0, consumo: 0, recebido: 0 });
+    d.rds = { dia: "2026-11-02", ocupados: 2, livres: 0, reservados: 0, governanca: 0, bloqueados: 0, receitaDiaria: 0, receitaConsumo: 0 };
+    d.mapa = [{ apto: "101", reserva: "A", pago: "Sim" }, { apto: "102", reserva: "B", pago: "Sim" }];
+    d.reservas = [r("A", "101", "2026-10-30", "2026-11-02", "Checked-in"), r("B", "102", "2026-11-01", "2026-11-03", "Checked-in"),
+      r("C", "103", "2026-10-30", "2026-11-02", "Checked-out")];
+    expect(regra(d, "C12")).toMatchObject({ situacao: "OK" });
+  });
 });
 
 describe("envio parcial de relatórios", () => {

@@ -18,6 +18,29 @@
   var nomeForma = function (f) { return FORMAS[f] || String(f || "Outro").replace(/_/g, " ").toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); }); };
   var SIT = { OK: "Bate", DIVERGENTE: "Divergente", ATENCAO: "Atenção" };
 
+  /** Título curto e uma frase objetiva para cada apontamento da conferência (o detalhe completo fica na tela Conferência). */
+  T.apontamento = function (r) {
+    var det = r.detalhes || [], n = function (x, um, varios) { return x + " " + (x === 1 ? um : varios); };
+    var dif = typeof r.diferenca === "number" ? Math.abs(r.diferenca) : 0;
+    switch (r.regra) {
+      case "C8": return { titulo: "Faturado sem conta a receber", resumo: brl(dif) + " faturados para empresas ainda sem título de cobrança" };
+      case "C9a": return { titulo: "Estadias encerradas com saldo", resumo: n(det.length, "estadia fechada", "estadias fechadas") + " com valor a receber" };
+      case "C9b": return { titulo: "Recebido a mais", resumo: n(det.length, "estadia", "estadias") + " com recebimento acima do devido" };
+      case "C10": return { titulo: "Recebimento sem reserva", resumo: n(det.length, "recebimento aponta", "recebimentos apontam") + " para reserva desconhecida" };
+      case "C11": { var dias = det.filter(function (x) { return /^\d{4}-\d\d-\d\d:/.test(x); }).length;
+        return { titulo: "Café da manhã × hóspedes", resumo: "Lista de café diferente das reservas em " + n(dias, "dia", "dias") + "; a recepção confere" }; }
+      case "C12": { var m = /RDS: (\d+).*Mapa de Ocupação: (\d+).*noite: (\d+)/.exec(det[0] || "");
+        return { titulo: "Ocupação de hoje", resumo: m ? "RDS " + m[1] + " · mapa " + m[2] + " · reservas " + m[3] + " ocupados" : "Relatórios de ocupação não batem" }; }
+      case "C12b": return { titulo: "Hóspedes em casa sem pagar", resumo: n(det.length, "apartamento", "apartamentos") + " com pagamento pendente" };
+      case "C13": return { titulo: "Cadastro de apartamentos", resumo: "Camareira e RDS com totais diferentes" };
+      case "C14": return { titulo: "Estoque negativo", resumo: n(det.length, "item", "itens") + " com saldo abaixo de zero" };
+      case "C15": { var noites = det.reduce(function (s, x) { var i = x.indexOf(" em "); return s + (i < 0 ? 0 : x.slice(i + 4).split(",").length); }, 0);
+        return { titulo: "Noites sem diária", resumo: n(det.length, "reserva", "reservas") + " · " + n(noites, "noite", "noites") + " sem diária lançada" }; }
+      case "C0": return { titulo: "Relatórios não enviados", resumo: det.join(" ") };
+    }
+    return { titulo: r.titulo, resumo: dif ? "Diferença de " + brl(dif) : det[0] || "" };
+  };
+
   // Menu: Painel abre o grupo Hotel; Relatórios logo depois da Conferência.
   var NOVOS = [
     { grupo: "Hotel", chave: "painelhotel", nome: "Painel do Hotel", icone: "relatorios" },
@@ -157,22 +180,30 @@
       "</div>";
 
     if (u) {
-      var probl = (u.resultado || []).filter(function (r) { return r.situacao !== "OK"; });
+      var probl = (u.resultado || []).filter(function (r) { return r.situacao !== "OK"; })
+        .sort(function (a, b) { return (a.situacao === "DIVERGENTE" ? 0 : 1) - (b.situacao === "DIVERGENTE" ? 0 : 1); });
       html += U.painelHtml("O que a última conferência apontou", diaBR(u.inicio) + " a " + diaBR(u.fim), probl.length ?
         '<div class="aponta">' + probl.map(function (r) {
-          var tom = r.situacao === "DIVERGENTE" ? "critico" : "atencao", d = (r.detalhes || [])[0] || "";
-          return '<button type="button" class="aponta-item" data-ir="conferencia"><i class="aponta-sinal ' + tom + '" aria-hidden="true"></i>' +
-            '<span class="aponta-texto"><b>' + esc(r.titulo) + "</b>" + (d ? "<small>" + esc(d) + "</small>" : "") + "</span>" +
+          var tom = r.situacao === "DIVERGENTE" ? "critico" : "atencao", ap = T.apontamento(r);
+          return '<button type="button" class="aponta-item" data-ir="conferencia">' +
+            '<span class="aponta-texto"><b>' + esc(ap.titulo) + "</b>" + (ap.resumo ? "<small>" + esc(ap.resumo) + "</small>" : "") + "</span>" +
             '<span class="pastilha ' + tom + '">' + SIT[r.situacao] + "</span></button>";
         }).join("") + "</div>"
         : U.vazioHtml("Tudo bateu", ""));
     }
 
     var pend = (L.estado.pendencias || []).filter(function (x) { return x.status !== "Resolvida"; });
-    if (pend.length) html += U.painelHtml("Pendências", pend.length + " em aberto",
-      '<div class="nota-linha"><span>' +
-      pend.slice(0, 3).map(function (x) { return esc(x.tipo) + (x.apto ? " (" + esc(x.apto) + ")" : ""); }).join(" · ") + (pend.length > 3 ? " e mais " + (pend.length - 3) : "") +
-      '</span><button class="botao miudo" data-acao="pend-ir">Responder pendências</button></div>');
+    if (pend.length) {
+      var grupos = {};
+      pend.forEach(function (x) { var k = x.tipo || "Outras"; grupos[k] = (grupos[k] || 0) + 1; });
+      var ordem = Object.keys(grupos).sort(function (a, b) { return grupos[b] - grupos[a] || a.localeCompare(b); });
+      var resto = ordem.slice(3).reduce(function (s, k) { return s + grupos[k]; }, 0);
+      html += U.painelHtml("Pendências", pend.length + " em aberto",
+        '<div class="nota-linha"><span class="pend-grupos">' +
+        ordem.slice(0, 3).map(function (k) { return "<span><b>" + grupos[k] + "</b> " + esc(k.charAt(0).toLowerCase() + k.slice(1)) + "</span>"; }).join("") +
+        (resto ? "<span><b>" + resto + "</b> outras</span>" : "") +
+        '</span><button class="botao miudo" data-acao="pend-ir">Responder pendências</button></div>');
+    }
     if (c.saldos.length) html += U.painelHtml("Hospedagens com saldo a receber", c.saldos.length + " no período", U.tabelaHtml([
       { rotulo: "Apto", conteudo: function (x) { return esc(x.h.apartamento); } },
       { rotulo: "Hóspede / reserva", conteudo: function (x) { return esc(x.h.hospede || "—") + '<div class="secundario">' + esc(x.h.codigoOrigem || x.h.codigo || "") + " · " + diaBR(x.h.checkin) + " a " + diaBR(x.h.checkoutRealizado || x.h.checkout) + "</div>"; } },

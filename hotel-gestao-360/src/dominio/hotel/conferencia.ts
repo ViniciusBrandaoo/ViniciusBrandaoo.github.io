@@ -406,8 +406,9 @@ function conferirTudo(d: DadosConferencia): Resultado[] {
   if (d.rds) {
     // A ocupação é a do dia do RDS (o relatório traz a data no título), não a de hoje.
     const dia = d.rds.dia ?? d.hoje;
-    const ativa = (s: string) => /^checked-(in|out)/i.test(s);
-    const ocupadasReservas = new Set(d.reservas.filter((r) => ativa(r.situacao) && r.checkin <= dia && r.checkout > dia).map((r) => r.apto)).size;
+    // Quem ainda está "Checked-in" ocupa o apto mesmo no dia da saída (o check-out só sai quando a recepção fecha).
+    const emCasa = (r: Reserva) => /^checked-in/i.test(r.situacao) ? r.checkin <= dia : /^checked-out/i.test(r.situacao) && r.checkin <= dia && r.checkout > dia;
+    const ocupadasReservas = new Set(d.reservas.filter(emCasa).map((r) => r.apto)).size;
     const detalhes = [`Dia ${dia}. RDS: ${d.rds.ocupados} ocupado(s). Mapa de Ocupação: ${d.mapa.length}. Reservas hospedadas na noite: ${ocupadasReservas}.`];
     const iguais = d.rds.ocupados === d.mapa.length && d.rds.ocupados === ocupadasReservas;
     out.push({ regra: "C12", titulo: "Ocupação de hoje", entre: "RDS × Mapa de Ocupação × Relatório de Reservas",

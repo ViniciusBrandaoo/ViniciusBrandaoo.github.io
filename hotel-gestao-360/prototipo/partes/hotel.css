@@ -360,6 +360,9 @@ button.roteiro-item:hover { border-color: var(--pistache-forte, #2F6B2B); backgr
 .aponta-texto { flex: 1; min-width: 0; display: grid; }
 .aponta-texto b { font-weight: 600; font-size: .92rem; }
 .aponta-texto small { font-size: .78rem; color: var(--tinta-media); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aponta-item .pastilha { flex: none; }
+.pend-grupos { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--tinta-media); font-size: .86rem; }
+.pend-grupos b { color: var(--tinta); font-weight: 600; margin-right: 2px; }
 @media (max-width: 640px) { .colunas, .colunas-eixo { padding-left: 16px; padding-right: 16px; } }
 
 /* ============================================================ linhas compactas (comprovantes, planilhas) */
