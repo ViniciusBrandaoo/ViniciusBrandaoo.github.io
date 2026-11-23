@@ -89,7 +89,7 @@
   T.saidaTag = function (h, v) {
     v = v || H.valoresHospedagem(h);
     if (!v.saidaReal) return "";
-    return '<div class="secundario saida-real">Saiu em ' + L.dataBR(v.saidaReal) + (h.checkoutInformadoFonte ? " (" + U.esc(h.checkoutInformadoFonte) + ")" : "") +
+    return '<div class="secundario saida-real">Saiu em ' + L.dataBR(v.saidaReal) + (h.fonteSaida ? " (" + U.esc(h.fonteSaida) + ")" : "") +
       (v.rodadas ? " · " + brl(v.rodadas) + " de diárias rodadas fora da conta" : "") + (v.semDetalhe ? " · valor como no DataHotel (sem o valor de cada noite)" : "") + "</div>";
   };
   function origemTag(r) { return r && r.origem ? '<div class="secundario">' + U.esc(r.origem === "DATAHOTEL" ? "DataHotel" : r.origem) + (r.codigoOrigem ? " · " + U.esc(r.codigoOrigem) : "") + "</div>" : ""; }
@@ -109,14 +109,14 @@
       { id: "empresa", rotulo: "Empresa pagadora (se faturado)" },
       { id: "checkin", rotulo: "Check-in", tipo: "data", obrigatorio: true, par: true }, { id: "checkout", rotulo: "Check-out previsto", tipo: "data", obrigatorio: true },
       { id: "checkoutRealizado", rotulo: "Check-out realizado", tipo: "data", par: true }, { id: "status", rotulo: "Situação", tipo: "select", opcoes: ["CONFIRMADA", "HOSPEDADO", "ENCERRADA", "CANCELADA", "NO_SHOW"] },
-      { id: "checkoutInformado", rotulo: "Saída real (quando o sistema rodou diárias a mais)", tipo: "data", par: true }, { id: "checkoutInformadoFonte", rotulo: "Quem avisou / onde" },
+      { id: "checkoutInformado", rotulo: "Saída real (quando o sistema rodou diárias a mais)", tipo: "data", par: true }, { id: "fonteSaida", rotulo: "Quem avisou / onde" },
       { id: "adultos", rotulo: "Adultos", tipo: "numero", par: true }, { id: "criancas", rotulo: "Crianças", tipo: "numero" },
       { id: "valorDiaria", rotulo: "Valor da diária", tipo: "moeda", par: true }, { id: "consumos", rotulo: "Consumos adicionais", tipo: "moeda" },
       { id: "descontos", rotulo: "Descontos", tipo: "moeda", par: true }, { id: "valorPago", rotulo: "Valor pago", tipo: "moeda" },
       { id: "formaPagamento", rotulo: "Forma de pagamento", tipo: "select", opcoes: [{ valor: "", rotulo: "—" }].concat(opcoesFormas()), par: true },
       { id: "cafeIncluido", rotulo: "Café da manhã", tipo: "select", opcoes: [{ valor: "1", rotulo: "Incluído" }, { valor: "", rotulo: "Não incluído" }] },
       { id: "observacaoInterna", rotulo: "Observação interna", tipo: "textarea" }],
-      ler: function (v) { v.cafeIncluido = !!v.cafeIncluido; if (!v.checkoutRealizado) delete v.checkoutRealizado; if (!v.checkoutInformado) { v.checkoutInformado = ""; v.checkoutInformadoFonte = ""; } return v; } },
+      ler: function (v) { v.cafeIncluido = !!v.cafeIncluido; if (!v.checkoutRealizado) delete v.checkoutRealizado; if (!v.checkoutInformado) { v.checkoutInformado = ""; v.fonteSaida = ""; } return v; } },
     cafeAjustes: { titulo: "Ajuste do café (extra autorizado)", campos: [
       { id: "data", rotulo: "Data", tipo: "data", obrigatorio: true, par: true }, { id: "quantidade", rotulo: "Pessoas a mais (ou a menos)", tipo: "numero", obrigatorio: true },
       { id: "apartamento", rotulo: "Apartamento / referência" }, { id: "justificativa", rotulo: "Justificativa", tipo: "textarea", obrigatorio: true }] },
