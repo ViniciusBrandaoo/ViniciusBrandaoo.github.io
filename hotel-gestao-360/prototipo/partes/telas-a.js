@@ -588,9 +588,22 @@ T.ir = function (destino, alvo) {
   window.scrollTo({ top: 0, behavior: "instant" });
 };
 
+/**
+ * "3 recebimento(s)" vira "3 recebimentos" e "1 hospedagem(ns)" vira "1 hospedagem":
+ * o número já está na tela, então a palavra sai na forma certa em vez do "(s)".
+ */
+T.plurais = function (html) {
+  return String(html).replace(/(\d[\d.]*)((?:<\/b>)?\s+)([A-Za-zÀ-ÿ]+?)\((s|ns|es|ões)\)/g, function (m, num, meio, palavra, suf) {
+    if (parseInt(num.replace(/\./g, ""), 10) === 1) return num + meio + palavra;
+    if (suf === "ns") return num + meio + palavra.replace(/m$/, "") + "ns";
+    if (suf === "ões") return num + meio + palavra.replace(/ão$/, "") + "ões";
+    return num + meio + palavra + suf;
+  });
+};
+
 T.renderizar = function () {
   var fn = T.telas[T.atual] || T.telas.dashboard;
-  U.el("conteudo").innerHTML = fn();
+  U.el("conteudo").innerHTML = T.plurais(fn());
   // `T.alvo` é o "abra JÁ nesta pessoa" de quem navegou até aqui, e vale para
   // ESTE render só. Mantê-lo travava a tela de Folha na pessoa de origem:
   // clicar em outra na tabela mudava o filtro e a tela continuava mostrando a

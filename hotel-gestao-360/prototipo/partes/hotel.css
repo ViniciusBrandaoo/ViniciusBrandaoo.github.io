@@ -480,3 +480,20 @@ button.linha-item:hover, .linha-comp:hover { background: var(--superficie-alt); 
 .linha-foto.pdf:hover { border-color: var(--vermelho); }
 /* Resumo do que foi lido do PDF, no topo do formulário */
 .modal-topo .sub { display: block; max-width: 60ch; margin-top: 4px; line-height: 1.45; white-space: normal; }
+
+/* Pendências: item enxuto, sem marcadores, ações discretas no rodapé. */
+.pend-lista { display: grid; padding: 0 20px 6px; }
+.pend-item { display: grid; gap: 6px; padding: 16px 0; border-top: 1px solid var(--borda); }
+.pend-item:first-child { border-top: 0; padding-top: 6px; }
+.pend-topo { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pend-topo b { font-weight: 600; font-size: .95rem; }
+.pend-topo .secundario { font-size: .8rem; }
+.pend-topo .pastilha { margin-left: auto; }
+.pend-desc { margin: 0; font-size: .88rem; line-height: 1.5; color: var(--tinta); }
+.pend-fazer { margin: 0; font-size: .85rem; line-height: 1.5; color: var(--tinta-media); }
+.pend-fazer span { display: inline-block; margin-right: 8px; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--pistache-forte); }
+.pend-obs { margin: 0; font-size: .8rem; line-height: 1.5; color: var(--tinta-media); padding-left: 10px; border-left: 2px solid var(--borda); }
+.pend-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+.pend-rodape small { font-size: .76rem; color: var(--tinta-media); }
+.pend-rodape span { display: flex; gap: 6px; }
+.pend-item.pend-critico .pend-topo b { color: var(--vermelho); }

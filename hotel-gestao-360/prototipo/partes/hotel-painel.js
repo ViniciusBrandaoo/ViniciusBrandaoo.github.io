@@ -168,7 +168,7 @@
     html += filtroPeriodo("ph");
     html += '<div class="grade-kpi">' + [
       { rotulo: "Recebido no período", valor: brl(c.total), nota: c.qtd + " recebimento(s)", destino: "caixa" },
-      { rotulo: "Ocupação hoje", valor: Math.round(c.hoje.taxa * 100) + "%", nota: c.hoje.ocupados + " de " + c.hoje.total + " aptos", destino: "hospedagem" },
+      { rotulo: "Ocupação hoje", valor: Math.round(c.hoje.taxa * 100) + "%", nota: c.hoje.ocupados + " de " + (c.hoje.total - (L.estado.configHotel.ocupacaoExcluiBloqueados ? c.hoje.bloqueados : 0)) + " aptos à venda", destino: "hospedagem" },
       { rotulo: "A receber de hóspedes", valor: brl(c.pendente), nota: c.saldos.length + " hospedagem(ns)", tom: c.pendente ? "atencao" : "" },
       { rotulo: "Faturado para empresas", valor: brl(c.faturar), nota: "a cobrar das empresas", tom: c.faturar ? "atencao" : "", destino: "empresas" },
       { rotulo: "Última conferência", valor: u ? (u.divergentes ? String(u.divergentes) : "Tudo bate") : "—", nota: u ? (u.divergentes ? (u.divergentes === 1 ? "divergência" : "divergências") + " · " : "") + "em " + String(quando(u.criadoEm)).slice(0, 5) : (ST.carregando ? "carregando…" : "nenhuma ainda"), tom: u && u.divergentes ? "critico" : "", destino: "conferencia" }
@@ -386,7 +386,7 @@
     var sit = T.filtros.pendSit || "ABERTAS";
     var lista = todas.filter(function (p) { return sit === "TODAS" ? true : sit === "RESOLVIDAS" ? p.status === "Resolvida" : p.status !== "Resolvida"; });
     var abertas = todas.filter(function (p) { return p.status !== "Resolvida"; }).length;
-    var html = T.cabecalho("Pendências", "O que precisa ser conferido ou corrigido, separado por dia. Responda Sim ou Não e escreva o que foi feito: fica registrado quem respondeu e quando.",
+    var html = T.cabecalho("Pendências", "O que precisa ser corrigido, por dia. Ao responder, fica registrado quem respondeu e quando.",
       '<button class="botao primario" data-acao="pend-nova">Nova pendência</button>');
     html += '<div class="filtro-periodo">' + ["ABERTAS", "RESOLVIDAS", "TODAS"].map(function (k) {
       var n = k === "ABERTAS" ? abertas : k === "RESOLVIDAS" ? todas.length - abertas : todas.length;
@@ -397,22 +397,25 @@
     lista.forEach(function (p) { var d = p.data || "sem data"; (porDia[d] = porDia[d] || []).push(p); });
     Object.keys(porDia).sort().reverse().forEach(function (d) {
       var itens = porDia[d];
-      html += U.painelHtml(d === "sem data" ? "Sem data" : diaBR(d), itens.length + " pendência(s)", '<div class="conf-lista">' + itens.map(function (p) {
+      html += U.painelHtml(d === "sem data" ? "Sem data" : diaBR(d), itens.length + " pendência(s)", '<div class="pend-lista">' + itens.map(function (p) {
         var resps = p.respostas || [];
         var ult = resps[resps.length - 1];
         var tom = p.status === "Resolvida" ? "ok" : (ult && ult.resposta === "NAO" ? "critico" : "atencao");
         var rot = p.status === "Resolvida" ? "Resolvida" : (ult && ult.resposta === "NAO" ? "Não resolvida" : "Aguardando resposta");
-        return '<article class="conf-item conf-' + tom + '"><header><h3>' + esc(p.tipo || "Pendência") + (p.apto ? ' <span class="secundario">· ' + (/^\d/.test(p.apto) ? "Apto " : "") + esc(p.apto) + "</span>" : "") + "</h3>" +
-          '<span class="pastilha ' + tom + '">' + rot + "</span></header>" +
-          (p.hospede ? '<p class="secundario">' + esc(p.hospede) + "</p>" : "") +
-          "<ul><li>" + esc(p.descricao || "") + "</li>" + (p.solucao ? "<li><strong>O que fazer:</strong> " + esc(p.solucao) + "</li>" : "") +
-          (p.responsavel || p.prazo ? '<li class="secundario">Responsável: ' + esc(p.responsavel || "—") + (p.prazo ? " · até " + diaBR(p.prazo) : "") + "</li>" : "") +
-          (p.observacoes ? '<li class="secundario">' + esc(p.observacoes) + "</li>" : "") + "</ul>" +
+        var obs = String(p.observacoes || "").replace(/\[DataHotel (\d\d\/\d\d)\]\s*/g, "Atualização de $1: ");
+        var onde = [p.apto ? (/^\d/.test(p.apto) ? "Apto " : "") + p.apto : "", p.hospede || ""].filter(Boolean).join(" · ");
+        return '<article class="pend-item pend-' + tom + '">' +
+          '<div class="pend-topo"><b>' + esc(p.tipo || "Pendência") + "</b>" + (onde ? '<span class="secundario">' + esc(onde) + "</span>" : "") +
+          (rot !== "Aguardando resposta" ? '<span class="pastilha ' + tom + '">' + rot + "</span>" : "") + "</div>" +
+          '<p class="pend-desc">' + esc(p.descricao || "") + "</p>" +
+          (p.solucao ? '<p class="pend-fazer"><span>O que fazer</span>' + esc(p.solucao) + "</p>" : "") +
+          (obs ? '<p class="pend-obs">' + esc(obs) + "</p>" : "") +
           (resps.length || (p.decisao && p.status === "Resolvida") ? '<div class="pend-resps">' + resps.map(function (r) {
             return "<div><strong>" + RESP_ROT[r.resposta] + "</strong> · " + esc(r.quem || "—") + " · " + esc(r.quando || "") + (r.observacao ? "<div>" + esc(r.observacao) + "</div>" : "") + "</div>";
           }).join("") + (!resps.length && p.decisao && p.status === "Resolvida" ? "<div><strong>Resolvida</strong>" + (p.resolvidaEm ? " · " + diaBR(p.resolvidaEm) : "") + "<div>" + esc(p.decisao) + "</div></div>" : "") + "</div>" : "") +
-          '<div class="pend-acoes"><button class="botao" data-acao="pend-responder" data-id="SIM|' + p.id + '">Sim, resolvido</button>' +
-          '<button class="botao" data-acao="pend-responder" data-id="NAO|' + p.id + '">Não</button></div>' +
+          '<div class="pend-rodape"><small>' + (p.responsavel ? "Responsável: " + esc(p.responsavel) : "") + (p.prazo ? " · até " + diaBR(p.prazo) : "") + "</small>" +
+          (p.status !== "Resolvida" ? '<span><button class="botao miudo" data-acao="pend-responder" data-id="SIM|' + p.id + '">Resolvido</button>' +
+          '<button class="botao miudo" data-acao="pend-responder" data-id="NAO|' + p.id + '">Não resolvido</button></span>' : "") + "</div>" +
           "</article>";
       }).join("") + "</div>");
     });

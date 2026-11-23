@@ -85,7 +85,7 @@
   function exportavel(nome, cab, linhas) { T._export = { nome: nome, cab: cab, linhas: linhas }; }
   function kpis(lista) { return '<div class="grade-kpi">' + lista.map(U.kpiHtml).join("") + "</div>"; }
   function vazio(t, x, a) { return U.vazioHtml(t, x, a); }
-  function origemTag(r) { return r && r.origem ? '<div class="secundario">origem: ' + U.esc(r.origem) + (r.codigoOrigem ? " · " + U.esc(r.codigoOrigem) : "") + "</div>" : ""; }
+  function origemTag(r) { return r && r.origem ? '<div class="secundario">' + U.esc(r.origem === "DATAHOTEL" ? "DataHotel" : r.origem) + (r.codigoOrigem ? " · " + U.esc(r.codigoOrigem) : "") + "</div>" : ""; }
   function opcoesFormas() { return Object.keys(H.FORMAS).map(function (k) { return { valor: k, rotulo: H.FORMAS[k].nome }; }); }
   function podeFinanceiro() { return T.temPerfil("DIRECAO", "FINANCEIRO"); }
 
@@ -252,7 +252,7 @@
     html += U.painelHtml("Extrato diário de hospedagem", ext.length + " hospedagem(ns) · total " + brl(tot.total) + " · pago " + brl(tot.pago) + " · pendente " + brl(tot.pend), U.tabelaHtml([
       { rotulo: "Apto", conteudo: function (x) { return "<strong>" + U.esc(x.hospedagem.apartamento) + "</strong>"; } },
       { rotulo: "Hóspede", conteudo: function (x) { var h = x.hospedagem; return '<div class="principal">' + U.esc(h.hospede || "") + '</div><div class="secundario">' + L.dataBR(h.checkin) + " → " + L.dataBR(h.checkoutRealizado || h.checkout) + (h.empresa ? " · " + U.esc(h.empresa) : "") + "</div>" + trocaTag(h) + origemTag(h); } },
-      { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.diarias + " × " + brl(x.hospedagem.valorDiaria || 0); } },
+      { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.hospedagem.valorDiaria ? x.diarias + " × " + brl(x.hospedagem.valorDiaria) : String(x.diarias); } },
       { rotulo: "Total", direita: true, conteudo: function (x) { return '<span class="num">' + brl(x.total) + "</span>"; } },
       { rotulo: "Pago", direita: true, conteudo: function (x) { return '<span class="num">' + brl(x.pago) + "</span>"; } },
       { rotulo: "Pendente", direita: true, conteudo: function (x) { return '<span class="num">' + brl(x.pendente) + "</span>"; } },
@@ -339,7 +339,7 @@
     html += barraData();
     if (!itens.length) html += '<div class="painel">' + vazio("Nenhum item de estoque", "Comece pelo enxoval (toalha de rosto, toalha de banho, lençol, fronha, cobertor e tapete). Cantina, limpeza e escritório você cadastra em Novo item.", { acao: "hotel-enxoval-padrao", rotulo: "Criar os 6 itens de enxoval" }) + "</div>";
     if (alertas.length) html += U.painelHtml("Alertas", "", '<ul class="lista-alertas" style="margin:0;padding:0 20px 16px 36px">' + alertas.map(function (a) { return "<li>" + pastilha(a.nivel === "critico" ? "critico" : "atencao", a.nivel === "critico" ? "Crítico" : "Atenção") + " " + U.esc(a.texto) + "</li>"; }).join("") + "</ul>");
-    html += U.painelHtml("Lista do dia", g.ocupados + " ocupados · " + g.saidas + " saídas · " + g.entradas + " entradas", U.tabelaHtml([
+    html += U.painelHtml("Lista do dia", g.ocupados + (g.ocupados === 1 ? " ocupado · " : " ocupados · ") + g.saidas + (g.saidas === 1 ? " saída · " : " saídas · ") + g.entradas + (g.entradas === 1 ? " entrada" : " entradas"), U.tabelaHtml([
       { rotulo: "Apto", conteudo: function (a) { return "<strong>" + U.esc(a.apartamento) + "</strong>"; } },
       { rotulo: "O que fazer", conteudo: function (a) { return a.tarefas.map(U.esc).join(" · "); } }
     ], g.apartamentos, { tituloVazio: "Nenhum apartamento para arrumar" }) +
@@ -861,7 +861,7 @@
       { rotulo: "Pagos", valor: String(bs.filter(function (x) { return x.s === "PAGO"; }).length), nota: "" }
     ]);
     html += U.painelHtml("Central de boletos", "", U.tabelaHtml([
-      { rotulo: "Empresa", conteudo: function (x) { return '<div class="principal">' + U.esc(x.b.empresaNome || "—") + '</div><div class="secundario">' + U.esc(x.b.documento || "") + (x.b.notaFiscal ? " · NF " + U.esc(x.b.notaFiscal) : "") + "</div>"; } },
+      { rotulo: "Empresa", conteudo: function (x) { return '<div class="principal">' + U.esc(x.b.empresaNome || (function (e) { return e ? (e.nomeFantasia || e.razaoSocial) : "—"; })(L.buscarPorId("empresas", x.b.empresaId))) + '</div><div class="secundario">' + U.esc(x.b.documento || (x.b.notaFiscal ? "NF " + x.b.notaFiscal : "")) + "</div>"; } },
       { rotulo: "Vencimento", conteudo: function (x) { return L.dataBR(x.b.vencimento); } },
       { rotulo: "Valor", direita: true, conteudo: function (x) { return brl(x.b.valor); } },
       { rotulo: "Saldo", direita: true, conteudo: function (x) { return brl(H.saldoBoleto(x.b)); } },
@@ -982,7 +982,7 @@
     html += barraData(true);
     if (!L.estado.contasRecorrentes.length) html += '<div class="painel">' + vazio("Nenhuma conta recorrente", "Cadastre internet, energia, água, telefone, placa solar e outras contas fixas.", { acao: "hotel-recorrentes-padrao", rotulo: "Criar as contas fixas iniciais" }) + "</div>";
     else html += U.painelHtml("Recorrências", "", U.tabelaHtml([
-      { rotulo: "Conta", conteudo: function (r) { return '<div class="principal">' + U.esc(r.descricao) + '</div><div class="secundario">' + U.esc((r.tipoConta || "FIXA").toLowerCase() + " · " + (r.periodicidade || "MENSAL").toLowerCase() + (r.dia ? " · dia " + r.dia : "")) + "</div>"; } },
+      { rotulo: "Conta", conteudo: function (r) { return '<div class="principal">' + U.esc(r.descricao) + '</div><div class="secundario">' + U.esc(((r.tipoConta || "FIXA") === "VARIAVEL" ? "variável" : "fixa") + " · " + (r.periodicidade || "MENSAL").toLowerCase() + (r.dia ? " · dia " + r.dia : "")) + "</div>"; } },
       { rotulo: "Previsto", direita: true, conteudo: function (r) { return brl(r.valorPrevisto); } },
       { rotulo: "", direita: true, conteudo: function (r) { return botaoEditar("contasRecorrentes", r); } }], L.estado.contasRecorrentes));
     // Calendário mensal: soma por dia + saldo projetado.

@@ -84,6 +84,15 @@ describe("ocupação, extrato e café", () => {
     expect(o.taxa).toBeCloseTo(2 / 3);
   });
 
+  it("hóspede ainda Checked-in no dia da saída continua ocupando o apto; quem já saiu, não", () => {
+    const fica = { checkin: "2026-11-13", checkout: "2026-11-23", situacaoOrigem: "Checked-in" };
+    const saiu = { checkin: "2026-11-19", checkout: "2026-11-23", situacaoOrigem: "Checked-out" };
+    expect(H.pernoita(fica, "2026-11-23")).toBe(true);
+    expect(H.pernoita(fica, "2026-11-24")).toBe(false);
+    expect(H.pernoita(saiu, "2026-11-23")).toBe(false);
+    expect(H.pernoita({ ...fica, situacaoOrigem: "Cancelada" }, "2026-11-20")).toBe(false);
+  });
+
   it("extrato: total, pago e pendente; faturado aparece como FATURAR", () => {
     const e = H.extratoDiario("2026-03-03");
     const r1 = e.find((x: any) => x.hospedagem.codigoOrigem === "R1");

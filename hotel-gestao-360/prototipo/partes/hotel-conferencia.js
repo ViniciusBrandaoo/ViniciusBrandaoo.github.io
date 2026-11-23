@@ -111,12 +111,14 @@
     else corpo = U.tabelaHtml([
       { rotulo: "Quando", conteudo: function (c) { return U.esc(quando(c.criadoEm)) + '<div class="secundario">' + U.esc(c.criadoPor || "—") + "</div>"; } },
       { rotulo: "Período", conteudo: function (c) { return U.esc(diaBR(c.inicio) + " a " + diaBR(c.fim)); } },
-      { rotulo: "Resultado", conteudo: function (c) { return c.ok + " batem · " + c.divergentes + " divergentes · " + c.atencao + " atenção"; } },
+      { rotulo: "Resultado", conteudo: function (c) { return c.ok + " batem · " + c.divergentes + (c.divergentes === 1 ? " divergente · " : " divergentes · ") + c.atencao + (c.atencao === 1 ? " atenção" : " atenções"); } },
       { rotulo: "", direita: true, conteudo: function (c) { return '<button class="botao miudo" data-acao="hotel-conf-abrir" data-id="' + U.esc(c.id) + '">Abrir</button>'; } }
-    ], ST.hist, { tituloVazio: "Nenhuma conferência ainda" });
-    return html + U.painelHtml("Histórico de conferências", "", corpo);
+    ], T._confHistTodas ? ST.hist : ST.hist.slice(0, 5), { tituloVazio: "Nenhuma conferência ainda" }) +
+      (!T._confHistTodas && ST.hist.length > 5 ? '<div class="nota-linha"><span>e mais ' + (ST.hist.length - 5) + '</span><button class="botao miudo" data-acao="conf-hist-todas">Ver todas</button></div>' : "");
+    return html + U.painelHtml("Histórico de conferências", ST.hist && ST.hist.length ? ST.hist.length + " conferências" : "", corpo);
   };
 
+  T.acoes["conf-hist-todas"] = function () { T._confHistTodas = true; T.renderizar(); };
   T.acoes["hotel-conf-abrir"] = function (id) {
     L.api.get("/api/hotel/conferencias/" + id).then(function (c) {
       ST.resultado = { id: c.id, criadoEm: c.criadoEm, inicio: c.inicio, fim: c.fim, resumo: { ok: c.ok, divergentes: c.divergentes, atencao: c.atencao }, resultados: c.resultado, relatorios: c.relatorios || [], naoReconhecidos: [], erros: [], doHistorico: true };

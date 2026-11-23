@@ -302,8 +302,10 @@ H.aplicarImportacao = function (previa, meta) {
 
 /** Está no hotel na noite de `data`? (Entrou até `data` e sai depois dela.) */
 H.pernoita = function (h, data) {
-  if (h.status === "CANCELADA" || h.status === "NO_SHOW") return false;
+  if (h.status === "CANCELADA" || h.status === "NO_SHOW" || /cancel|no-?show/i.test(h.situacaoOrigem || "")) return false;
   var saida = h.checkoutRealizado || h.checkout;
+  // Ainda "Checked-in" no DataHotel: o hóspede segue no apto no dia da saída até a recepção fechar a conta.
+  if (/^checked-in/i.test(h.situacaoOrigem || "") && !h.checkoutRealizado) return h.checkin <= data && saida >= data;
   return h.checkin <= data && saida > data;
 };
 H.diariasDe = function (h) {
@@ -494,7 +496,7 @@ H.listaGovernanca = function (data) {
   var entradas = hs.filter(function (h) { return h.checkin === data && h.status !== "CANCELADA"; });
   var aptos = {};
   function marcar(apto, tipo) { aptos[apto] = aptos[apto] || { apartamento: apto, tarefas: [] }; aptos[apto].tarefas.push(tipo); }
-  ocupados.filter(function (h) { return h.checkin < data; }).forEach(function (h) { marcar(h.apartamento, "Arrumação (permanência)"); });
+  ocupados.filter(function (h) { return h.checkin < data && (h.checkoutRealizado || h.checkout) !== data; }).forEach(function (h) { marcar(h.apartamento, "Arrumação (permanência)"); });
   saidas.forEach(function (h) { marcar(h.apartamento, "Limpeza de saída"); });
   entradas.forEach(function (h) { marcar(h.apartamento, "Preparar para entrada"); });
   var lista = Object.keys(aptos).map(function (k) { return aptos[k]; })
