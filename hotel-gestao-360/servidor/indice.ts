@@ -316,6 +316,14 @@ app.get("/", async (req, resp) => {
   return resp.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").send(html.texto);
 });
 
+// Logo público para a assinatura de e-mail do hotel (o Gmail só aceita imagem por link).
+// Arquivo fixo, sem parâmetro: não serve nada além dele.
+const LOGO_EMAIL = join(AQUI, "marca", "logo-email.png");
+app.get("/marca/logo-email.png", async (_req, resp) => {
+  if (!existsSync(LOGO_EMAIL)) return resp.code(404).send();
+  return resp.type("image/png").header("Cache-Control", "public, max-age=604800").send(readFileSync(LOGO_EMAIL));
+});
+
 // ---------------------------------------------------------------- saúde
 
 app.get("/api/saude", async () => {
