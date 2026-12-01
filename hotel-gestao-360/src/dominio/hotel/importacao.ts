@@ -227,7 +227,7 @@ export function lerRelatorioReservasDataHotel(texto: string): { colunas: string[
   return { colunas, linhas, conferencia };
 }
 
-const FORMA_CAIXA = /^(DINHEIRO|CART.O DE CR.DITO|CART.O DE D.BITO|PIX.*|FATURAR.*|FURO.*)$/i;
+const FORMA_CAIXA = /^(DINHEIRO|CART.O DE CR.DITO|CART.O DE D.BITO|CR.DITO DO CLIENTE|PIX.*|FATURAR.*|FURO.*)$/i;
 
 /**
  * "Resumo por Movimentação de Caixa" do DataHotel (Financeiro → Resumo de
@@ -504,6 +504,8 @@ export function lerData(s: string): string | null | number {
 export function normalizarForma(s: string): Forma | null {
   const t = s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   if (!t) return null;
+  // Crédito que o hóspede já tinha (haver): não é cartão de crédito nem dinheiro novo.
+  if (/credito do cliente|haver/.test(t)) return "OUTRO";
   if (/dinheiro|especie/.test(t)) return "DINHEIRO";
   if (/debito/.test(t)) return "DEBITO";
   if (/credito|cartao/.test(t)) return "CREDITO";

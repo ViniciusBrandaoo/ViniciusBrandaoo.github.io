@@ -269,6 +269,21 @@ describe("Contas Recebidas do DataHotel (número de lançamento como chave)", ()
     expect(p.itens[2]?.registro).toMatchObject({ forma: "FATURADO", bruto: 21500, data: "2026-11-05" });
   });
 
+  it("pagamento com crédito do cliente entra no total e não vira cartão de crédito", async () => {
+    const { lerContasRecebidasDataHotel, conferirTotais, normalizarForma } = await import("../../src/dominio/hotel/importacao.js");
+    const txt = [
+      "Contas Recebidas por Cliente;;;;",
+      "Lançto;Emissão;Descrição/Doc.;;;;Forma de Pagamento;;Tipo de Receita;;Caixa/Banco;Data Pgto;;;Vencimento;;Valor;",
+      ";64298;26/11/2026;RECEBIMENTO UH 105 ;CRÉDITO DO CLIENTE;CAIXA;26/11/2026;26/11/2026;R$ 155,00;",
+      "1 registro(s);Total Geral:;R$ 155,00;",
+    ].join("\r\n");
+    const r = lerContasRecebidasDataHotel(txt)!;
+    expect(r.linhas).toHaveLength(1);
+    expect(conferirTotais(r.linhas, r.conferencia)).toBeNull();
+    expect(normalizarForma("CRÉDITO DO CLIENTE")).toBe("OUTRO");
+    expect(normalizarForma("CARTÃO DE CRÉDITO")).toBe("CREDITO");
+  });
+
   it("total do rodapé diferente da soma recusa o arquivo", async () => {
     const { lerContasRecebidasDataHotel, conferirTotais } = await import("../../src/dominio/hotel/importacao.js");
     const r = lerContasRecebidasDataHotel(RECEBIDAS.replace("R$ 359,00", "R$ 360,00"))!;
