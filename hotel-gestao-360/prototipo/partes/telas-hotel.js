@@ -1064,12 +1064,25 @@
         (e && e.regraFaturamento ? '<p class="nota"><b>Regra de faturamento:</b> ' + esc(e.regraFaturamento) + "</p>" : "") + rodape + "</section>";
     });
     var resumo = "";
-    if (!soEmpresaId && chaves.length > 1) {
-      resumo = '<section class="pg">' + topo("Relatório mensal de empresas faturadas") + '<h1>Empresas faturadas</h1><p class="sub">' + esc(mesNome) + "</p>" +
-        '<table><thead><tr><th>Empresa</th><th>CNPJ</th><th class="d">Hospedagens</th><th class="d">Valor</th></tr></thead><tbody>' +
-        chaves.map(function (k) { var e = k ? L.buscarPorId("empresas", k) : null, l = grupos[k]; return "<tr><td>" + esc(e ? (e.nomeFantasia || e.razaoSocial) : "Sem empresa definida") + "</td><td>" + esc(e ? e.cnpj || "" : "") + '</td><td class="d">' + l.length + '</td><td class="d">' + real(l.reduce(function (a, x) { return a + x.valor; }, 0)) + "</td></tr>"; }).join("") +
-        '</tbody><tfoot><tr><td colspan="3">Total do mês</td><td class="d">' + real(itens.reduce(function (a, x) { return a + x.valor; }, 0)) + "</td></tr></tfoot></table>" +
-        '<p class="nota">Nas páginas seguintes, o demonstrativo de cada empresa, pronto para enviar junto com a cobrança.</p>' + rodape + "</section>";
+    if (!soEmpresaId && chaves.length) {
+      // Mesmo formato do relatório mensal que o Athirson mandava: uma linha por empresa, com NF, cobrança, vencimento e pagamento.
+      var linhaResumo = function (k) {
+        var e = k ? L.buscarPorId("empresas", k) : null, l = grupos[k];
+        var notas = e ? L.estado.notasFiscais.filter(function (n) { return n.empresaId === e.id && n.competencia === comp && n.status !== "CANCELADA"; }) : [];
+        var nfs = notas.map(function (n) { return String(n.numero || ""); }).filter(Boolean);
+        var bols = e ? L.estado.boletos.filter(function (b) { return b.empresaId === e.id && (nfs.indexOf(String(b.notaFiscal || "")) !== -1 || H.noMes(b.emissao || b.criadoEm || "", comp)); }) : [];
+        var b = bols[0] || {};
+        var pago = bols.length && bols.every(function (x) { return H.statusBoleto(x, L.hoje()) === "PAGO"; });
+        var obs = l.filter(function (x) { return x.fonte !== "Faturar empresa (DataHotel)"; }).length ? "inclui saldo em aberto na saída" : "";
+        return "<tr><td>" + esc(e ? (e.nomeFantasia || e.razaoSocial) : "Sem empresa definida") + "</td><td>" + esc(nfs.join(", ")) + '</td><td class="d">' + real(l.reduce(function (a, x) { return a + x.valor; }, 0)) +
+          "</td><td>" + esc(b.formaCobranca || "") + "</td><td>" + (b.vencimento ? L.dataBR(b.vencimento) : "") + "</td><td>" + (pago ? "Pago" : "") + "</td><td>" + l.length + " hospedagem(ns)" + (obs ? "; " + obs : "") + "</td></tr>";
+      };
+      resumo = '<section class="pg">' + topo("Relatório mensal de empresas faturadas") + "<h1>Faturamento Empresas · " + esc(mesNome) + "</h1>" +
+        '<p class="sub">Hospedagens fechadas como Faturar empresa no DataHotel. NF, cobrança e pagamento conforme registrados no sistema.</p>' +
+        '<table><thead><tr><th>Empresa</th><th>NF</th><th class="d">Valor</th><th>Forma pgto.</th><th>Vencimento</th><th>Pagamento</th><th>Observações</th></tr></thead><tbody>' +
+        chaves.map(linhaResumo).join("") +
+        '</tbody><tfoot><tr><td colspan="2">Total</td><td class="d">' + real(itens.reduce(function (a, x) { return a + x.valor; }, 0)) + '</td><td colspan="4"></td></tr></tfoot></table>' +
+        '<p class="nota">Nas páginas seguintes, o demonstrativo de cada empresa com os hóspedes, pronto para enviar junto com a nota e o boleto.</p>' + rodape + "</section>";
     }
     if (!chaves.length) resumo = '<section class="pg">' + topo("Relatório mensal de empresas faturadas") + '<h1>Empresas faturadas</h1><p class="sub">' + esc(mesNome) + '</p><p>Nada faturado para empresas neste mês.</p>' + rodape + "</section>";
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Empresas faturadas · ' + esc(mesNome) + '</title><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + "</style></head><body>" +
