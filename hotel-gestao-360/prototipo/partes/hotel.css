@@ -655,3 +655,10 @@ tr:hover .acoes-linha, tr:focus-within .acoes-linha { opacity: 1; }
 .painel .vazio-bloco h3 { font-weight: 600; color: var(--tinta-media); }
 /* Zero em coluna de valores fica apagado. */
 td.zero { color: var(--tinta-fraca); opacity: .55; }
+
+/* Abas no topo das telas que reúnem mais de uma parte (Contas, Empresas, Caixa, Conferência). */
+.abas-tela { display: flex; gap: 22px; margin: -6px 0 22px; border-bottom: 1px solid var(--borda); }
+.abas-tela button { all: unset; cursor: pointer; padding: 0 2px 10px; font-size: .86rem; font-weight: 600; color: var(--tinta-fraca); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+.abas-tela button:hover { color: var(--tinta); }
+.abas-tela button:focus-visible { outline: 2px solid var(--pistache); outline-offset: 3px; border-radius: 4px; }
+.abas-tela button[aria-current] { color: var(--titulo); border-bottom-color: var(--pistache-forte); }

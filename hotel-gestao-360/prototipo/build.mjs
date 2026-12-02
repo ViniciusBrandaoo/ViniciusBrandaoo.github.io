@@ -67,6 +67,7 @@ const SCRIPTS = [
   "telas-hotel.js",
   "hotel-conferencia.js",
   "hotel-painel.js",
+  "hotel-menu.js",
   "hotel-sync.js",
 ];
 
