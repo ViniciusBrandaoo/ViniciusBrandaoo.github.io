@@ -216,18 +216,10 @@
     }
     html += "</section>";
 
-    // ---- indicadores secundários
+    // ---- faturado para empresas (vai para Prioridades e para a coluna Por empresa)
     var fatComp = H.faturadasDoMes(comp).length ? comp : mesAnt;
     var fat = H.faturadasDoMes(fatComp);
     var semEmp = fat.filter(function (x) { return !x.empresa; });
-    var ind = [
-      { tom: c.pendente ? "atencao" : "", rot: "A receber de hóspedes", val: brl(c.pendente), nota: c.saldos.length + " hospedagem(ns) com saldo", ir: "hospedagem" },
-      { rot: "Faturado para empresas", val: brl(fat.reduce(function (a, x) { return a + x.valor; }, 0)), nota: nomeMes(fatComp) + (semEmp.length ? " · " + semEmp.length + " sem empresa" : "") , ir: "empresas" },
-      { tom: u && u.divergentes ? "alerta" : "", rot: "Última conferência", val: u ? (u.divergentes ? String(u.divergentes) : "Tudo bate") : "—", nota: u ? (u.divergentes ? (u.divergentes === 1 ? "divergência" : "divergências") + " · " : "") + "em " + String(quando(u.criadoEm)).slice(0, 5) : (ST.carregando ? "carregando…" : "nenhuma ainda"), ir: "conferencia" }
-    ];
-    html += '<section class="gd-l2">' + ind.map(function (k) {
-      return '<button class="gd-card gd-mini' + (k.tom ? " " + k.tom : "") + '" data-ir="' + k.ir + '"><span class="gd-rot">' + esc(k.rot) + '</span><b class="gd-valor">' + esc(k.val) + '</b><small class="gd-sub">' + esc(k.nota) + '</small><span class="gd-seta" aria-hidden="true">↗</span></button>';
-    }).join("") + "</section>";
 
     // ---- atalhos
     var atalhos = [
@@ -250,6 +242,7 @@
     if (semEmp.length) prio.push({ nivel: "atencao", titulo: semEmp.length + (semEmp.length === 1 ? " hospedagem faturada sem empresa" : " hospedagens faturadas sem empresa"), detalhe: "Defina a empresa para emitir a nota de " + nomeMes(fatComp) + ".", ir: "empresas" });
     var vencidas = (L.estado.contas || []).filter(function (x) { return L.statusConta(x) === "VENCIDO"; });
     if (vencidas.length) prio.push({ nivel: "critico", titulo: vencidas.length + (vencidas.length === 1 ? " conta vencida" : " contas vencidas"), detalhe: brl(vencidas.reduce(function (a, x) { return a + x.valor; }, 0)) + " em Contas a Pagar.", ir: "contas" });
+    if (c.pendente) prio.push({ nivel: "atencao", titulo: brl(c.pendente) + " a receber de hóspedes", detalhe: c.saldos.length + (c.saldos.length === 1 ? " hospedagem com saldo" : " hospedagens com saldo") + " no período.", ir: "hospedagem" });
     (L.estado.pendencias || []).filter(function (x) { return x.status !== "Resolvida"; })
       .sort(function (a, b) { return String(b.data || "").localeCompare(String(a.data || "")); })
       .forEach(function (x) { prio.push({ nivel: "info", titulo: String(x.descricao || x.tipo || "Pendência").split(". ")[0], detalhe: [x.tipo, x.responsavel, x.data ? diaBR(x.data).slice(0, 5) : ""].filter(Boolean).join(" · "), ir: "pendencias" }); });
@@ -260,7 +253,7 @@
         return '<li><button class="' + a.nivel + '" data-ir="' + a.ir + '"><i></i><span><b>' + esc(a.titulo) + "</b><small>" + esc(a.detalhe) + '</small></span><em aria-hidden="true">→</em></button></li>';
       }).join("") + "</ol>" + (prio.length > 5 ? '<button class="gd-mais" data-ir="pendencias">+ ' + (prio.length - 5) + " outras</button>" : "") : '<p class="gd-vazio">Nada exige a sua decisão agora.</p>') + "</article>";
     html += '<article class="gd-card gd-prazos"><header><h2>Prazos do mês</h2><small>' + esc(nomeMes(comp)) + "</small></header><ol>" +
-      prazos.slice(0, 8).map(function (pz) {
+      prazos.filter(function (pz) { return !pz.feito; }).slice(0, 5).map(function (pz) {
         var d = H.diasEntre(hoje, pz.data);
         var cls = pz.feito ? "passou" : d < 0 ? "atrasado" : pz === proximo ? "proximo" : "";
         return '<li class="' + cls + '"><i></i><span><b>' + esc(pz.nome) + "</b><small>" + diaBR(pz.data).slice(0, 5) + " · " + esc(pz.detalhe) + "</small></span><em>" +
@@ -272,7 +265,7 @@
     if (rank.length) {
       var max = rank[0].valor || 1;
       html += '<article class="gd-card gd-rank"><header><h2>Por empresa</h2><small>' + esc(nomeMes(fatComp)) + "</small></header><ol>" +
-        rank.slice(0, 6).map(function (d) {
+        rank.slice(0, 5).map(function (d) {
           return '<li><span><b>' + esc(d.nome) + "</b><em>" + esc(curto(d.valor)) + '</em></span><span class="gd-trilho"><i style="width:' + Math.round(d.valor / max * 100) + '%"></i></span><small>' + d.n + (d.n === 1 ? " hospedagem" : " hospedagens") + "</small></li>";
         }).join("") + "</ol></article>";
     } else {
@@ -283,16 +276,6 @@
     }
     html += "</section>";
 
-    // ---- recebido por dia e saldos (detalhe, abaixo)
-    html += U.painelHtml("Recebido por dia", c.dias.length ? "média " + brl(Math.round(c.total / c.dias.length)) + " · maior " + brl(c.dias.reduce(function (m, x) { return Math.max(m, x.valor); }, 0)) : "", c.dias.length ? colunas(c.dias) : U.vazioHtml("Sem recebimentos no período", ""));
-    if (c.saldos.length) html += U.painelHtml("Hospedagens com saldo a receber", c.saldos.length + " no período", U.tabelaHtml([
-      { rotulo: "Apto", conteudo: function (x) { return esc(x.h.apartamento); } },
-      { rotulo: "Hóspede / reserva", conteudo: function (x) { return esc(x.h.hospede || "—") + '<div class="secundario">' + esc(x.h.codigoOrigem || x.h.codigo || "") + " · " + diaBR(x.h.checkin) + " a " + diaBR(x.saidaReal || x.h.checkoutRealizado || x.h.checkout) + "</div>"; } },
-      { rotulo: "Total", direita: true, conteudo: function (x) { return brl(x.total); } },
-      { rotulo: "Pago", direita: true, conteudo: function (x) { return brl(x.pago); } },
-      { rotulo: "Falta", direita: true, conteudo: function (x) { return "<strong>" + brl(x.pendente) + "</strong>" + (x.situacao === "FATURAR" ? '<div class="secundario">faturar</div>' : ""); } }
-    ], c.saldos.slice(0, 5), { tituloVazio: "Nenhuma hospedagem com saldo" }) +
-      (c.saldos.length > 5 ? '<div class="nota-linha"><span>e mais ' + (c.saldos.length - 5) + '</span><button class="botao miudo" data-ir="hospedagem">Ver todas</button></div>' : ""));
     html += "</div>";
 
     setTimeout(function () {

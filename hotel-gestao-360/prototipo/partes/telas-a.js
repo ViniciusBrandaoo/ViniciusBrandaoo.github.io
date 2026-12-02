@@ -218,7 +218,15 @@ T.montarNav = function () {
     b.addEventListener("click", function (ev) {
       ev.stopPropagation();
       var grupo = b.dataset.categoria;
-      T._categoriaAberta = (T._categoriaAberta === grupo) ? null : grupo;
+      var recolhido = T._recolhidaManual && window.innerWidth > 980;
+      T._categoriaAberta = (T._categoriaAberta === grupo && !recolhido) ? null : grupo;
+      // Menu recolhido no computador: abrir uma categoria abre o menu, senão
+      // os itens dela ficariam escondidos atrás dos ícones.
+      if (T._categoriaAberta && T._recolhidaManual && window.innerWidth > 980) {
+        T._recolhidaManual = false;
+        var bt = U.el("btn-expandir");
+        if (bt) { bt.setAttribute("aria-pressed", "true"); bt.setAttribute("aria-label", "Recolher menu"); }
+      }
       T.montarNav();
     });
   });
@@ -234,8 +242,11 @@ T.montarNav = function () {
  * isso reabriria a gaveta sozinha a cada navegação, sem nenhum toque
  * pedindo isso. No celular a gaveta só abre por ação explícita. */
 T.atualizarLarguraLateral = function () {
+  // Computador: sempre aberta, a não ser que a pessoa tenha recolhido de
+  // propósito. Antes ela encolhia nas telas sem categoria e a tela inteira
+  // pulava de lado ao navegar.
   var mostrar = window.innerWidth > 980
-    ? (!!T._expandidaManual || !!T._categoriaAberta)
+    ? !T._recolhidaManual
     : !!T._expandidaManual;
   document.body.classList.toggle("lateral-expandida", mostrar);
 };
@@ -294,7 +305,8 @@ T.montarExpandirLateral = function () {
   if (!botao || !lateral) return;
 
   function aplicar(expandida) {
-    T._expandidaManual = expandida;
+    if (window.innerWidth > 980) T._recolhidaManual = !expandida;
+    else T._expandidaManual = expandida;
     T.atualizarLarguraLateral();
     botao.setAttribute("aria-pressed", String(expandida));
     botao.setAttribute("aria-label", expandida ? "Recolher menu" : "Expandir menu");
@@ -305,13 +317,17 @@ T.montarExpandirLateral = function () {
   // quando a tela era grande) tampava o conteúdo de cara, sem ação nenhuma
   // de quem estava só voltando pro app. Só restaura a preferência salva
   // em telas largas, onde ela empurra o conteúdo e não atrapalha nada.
-  var salvo = null;
-  try { salvo = localStorage.getItem("hotel-lateral-expandida"); } catch (e) { /* modo anônimo */ }
-  aplicar(salvo === "1" && window.innerWidth > 980);
+  function estaAberta() { return document.body.classList.contains("lateral-expandida"); }
+  var recolhida = null;
+  try { recolhida = localStorage.getItem("hotel-lateral-recolhida"); } catch (e) { /* modo anônimo */ }
+  T._recolhidaManual = recolhida === "1";
+  aplicar(window.innerWidth > 980 ? !T._recolhidaManual : false);
 
   botao.addEventListener("click", function () {
-    aplicar(!T._expandidaManual);
-    try { localStorage.setItem("hotel-lateral-expandida", T._expandidaManual ? "1" : "0"); } catch (e) { /* modo anônimo */ }
+    aplicar(!estaAberta());
+    if (window.innerWidth > 980) {
+      try { localStorage.setItem("hotel-lateral-recolhida", T._recolhidaManual ? "1" : "0"); } catch (e) { /* modo anônimo */ }
+    }
   });
 
   // Fundo escurecido: só existe visualmente no celular (CSS), mas o clique
@@ -576,6 +592,8 @@ T.montarCompetencia = function () {
 
 T.ir = function (destino, alvo) {
   if (!T.podeVer(destino)) destino = "dashboard";
+  // Lembra a seção nesta aba: atualizar a página volta para ela, não para o Painel.
+  try { sessionStorage.setItem("hotel.tela", destino); } catch (e) { /* sem armazenamento */ }
   T.atual = destino;
   T.alvo = alvo || null;
   // Navegar para um módulo de Pessoas/Financeiro/Operação abre a categoria

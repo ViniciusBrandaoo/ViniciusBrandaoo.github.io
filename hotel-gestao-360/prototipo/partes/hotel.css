@@ -604,3 +604,35 @@ button.gd-mais:hover{color:var(--orbital)}
 .gd-mini.atencao .gd-valor{color:#B7791F}.gd-mini.alerta .gd-valor{color:var(--vermelho)}
 @media (max-width:700px){.gd-l2{grid-template-columns:1fr}}
 .gd-prio .atencao>i{background:#D4A13A}.gd-prio .info>i{background:var(--pistache)}
+
+/* ===== Melhorias visuais trazidas da Gestão (02/12/2026) ===== */
+/* Topo das telas mais compacto: título menor, menos espaço até o conteúdo. */
+.cabecalho, .conteudo > .cabecalho, .tela-dashboard .cabecalho { margin-bottom: 24px; }
+.cabecalho h1, .conteudo > .cabecalho h1, .tela-dashboard .cabecalho h1 { font-size: clamp(1.65rem, 2.1vw, 2.15rem); letter-spacing: -.04em; }
+.pagina-grupo { margin-bottom: 8px; }
+.cabecalho p { margin-top: 6px; }
+/* Avisos da tela: uma linha fina com um ponto, sem faixa colorida. */
+#conteudo > .aviso-tela { align-items: baseline; gap: 9px; margin: -8px 0 18px; padding: 0 2px; background: transparent; border: 0; border-radius: 0; font-size: .8rem; line-height: 1.5; }
+#conteudo > .aviso-tela > span[aria-hidden] { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #D4A13A; font-size: 0; transform: translateY(-1px); }
+/* Tela vazia: texto e botão centralizados, sem o círculo com traço. */
+.vazio-bloco { flex-direction: column; justify-content: center; align-items: center; gap: 4px; min-height: 150px; padding: 36px 24px; text-align: center; }
+.vazio-sinal { display: none; }
+.vazio-texto { flex: none; }
+.vazio-bloco h3 { font-size: .95rem; }
+.vazio-bloco p { max-width: 52ch; margin: 4px auto 0; color: var(--tinta-media); }
+.vazio-bloco .botao { margin-top: 12px; }
+@media (max-width: 700px) { .vazio-bloco { padding: 28px 16px; } .vazio-bloco .botao { width: auto; margin-left: 0; } }
+/* Tabelas: mesma altura de linha em todas as telas; valores com algarismos de mesma largura. */
+td { padding-top: 12px; padding-bottom: 12px; }
+td.direita, th.direita, td .num { font-variant-numeric: tabular-nums; }
+/* Botões da linha que só aparecem ao passar o mouse (ou com o teclado). */
+.acoes-linha { display: inline-flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+tr:hover .acoes-linha, tr:focus-within .acoes-linha { opacity: 1; }
+@media (hover: none) { .acoes-linha { opacity: 1; } }
+/* Bloco com botão à direita do título. */
+.painel-topo.com-acao .contexto { margin-left: 0; }
+.painel-topo-acao { margin-left: auto; }
+.painel-vazio-linha { margin: 0; padding: 26px 23px; text-align: center; color: var(--tinta-media); font-size: .82rem; }
+/* Folha: zero apagado e linha secundária vazia escondida. */
+.folha-tabela .secundario:empty { display: none; }
+.num.zero { color: var(--tinta-fraca); opacity: .55; }

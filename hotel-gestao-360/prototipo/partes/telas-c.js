@@ -3056,7 +3056,11 @@ T.acoes["conferir-cct"] = function (id, alvo) {
     // isso a primeira pintura mostra `L.estado.funcionarios = []` (valor
     // inicial) e pisca vazio até a resposta chegar.
     (L.USA_BACKEND ? carregarFuncionariosDaApi() : Promise.resolve().then(carregarDadosReais))
-      .then(function () { T.ir("dashboard"); });
+      .then(function () {
+        var tela = null;
+        try { tela = sessionStorage.getItem("hotel.tela"); } catch (e) { /* sem armazenamento */ }
+        T.ir(tela && T.telas[tela] ? tela : "dashboard");
+      });
   }
 
   var formEntrar = U.el("form-entrar"), formCriar = U.el("form-criar");

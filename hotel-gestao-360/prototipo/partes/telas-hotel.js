@@ -227,7 +227,7 @@
     });
   };
   function botaoNovo(col, rotulo) { return '<button class="botao primario" data-acao="hotel-novo" data-id="' + col + '">' + U.esc(rotulo) + "</button>"; }
-  function botaoEditar(col, r) { return T.podeEditar() ? '<button class="botao miudo" data-acao="hotel-novo" data-id="' + col + ":" + r.id + '">Editar</button>' : ""; }
+  function botaoEditar(col, r) { return T.podeEditar() ? '<span class="acoes-linha"><button class="botao miudo" data-acao="hotel-novo" data-id="' + col + ":" + r.id + '">Editar</button></span>' : ""; }
 
   T.acoes["hotel-exportar"] = function () {
     if (!T._export) return U.avisar("Nada para exportar nesta tela.");
