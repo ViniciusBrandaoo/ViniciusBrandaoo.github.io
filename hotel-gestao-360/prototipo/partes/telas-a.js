@@ -611,11 +611,16 @@ T.ir = function (destino, alvo) {
  * o número já está na tela, então a palavra sai na forma certa em vez do "(s)".
  */
 T.plurais = function (html) {
-  return String(html).replace(/(\d[\d.]*)((?:<\/b>)?\s+)([A-Za-zÀ-ÿ]+?)\((s|ns|es|ões)\)/g, function (m, num, meio, palavra, suf) {
-    if (parseInt(num.replace(/\./g, ""), 10) === 1) return num + meio + palavra;
-    if (suf === "ns") return num + meio + palavra.replace(/m$/, "") + "ns";
-    if (suf === "ões") return num + meio + palavra.replace(/ão$/, "") + "ões";
-    return num + meio + palavra + suf;
+  var forma = function (um, palavra, suf) {
+    if (um) return palavra;
+    if (suf === "ns") return palavra.replace(/m$/, "") + "ns";
+    if (suf === "ões") return palavra.replace(/ão$/, "") + "ões";
+    return palavra + suf;
+  };
+  // "2 contas paga(s)", "1 hospedagem faturada(s)": até três palavras depois do número.
+  return String(html).replace(/(\d[\d.]*)((?:<\/b>)?\s+)((?:[A-Za-zÀ-ÿ]+(?:\((?:s|ns|es|ões)\))?\s){0,2}[A-Za-zÀ-ÿ]+?\((?:s|ns|es|ões)\))/g, function (m, num, meio, palavras) {
+    var um = parseInt(num.replace(/\./g, ""), 10) === 1;
+    return num + meio + palavras.replace(/([A-Za-zÀ-ÿ]+?)\((s|ns|es|ões)\)/g, function (x, p, suf) { return forma(um, p, suf); });
   });
 };
 

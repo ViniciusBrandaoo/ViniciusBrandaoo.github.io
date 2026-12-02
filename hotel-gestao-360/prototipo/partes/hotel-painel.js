@@ -203,7 +203,7 @@
       '<span class="gd-seta" aria-hidden="true">↗</span></button>';
     var aVenda = c.hoje.total - (L.estado.configHotel.ocupacaoExcluiBloqueados ? c.hoje.bloqueados : 0);
     html += '<button class="gd-card" data-ir="hospedagem"><span class="gd-rot">Ocupação hoje</span>' +
-      '<b class="gd-valor">' + Math.round(c.hoje.taxa * 100) + "%</b>" +
+      '<b class="gd-valor">' + (c.hoje.taxa * 100).toFixed(1).replace(".", ",").replace(",0", "") + "%</b>" +
       '<small class="gd-sub">' + c.hoje.ocupados + " de " + aVenda + " aptos à venda · " + c.hoje.hospedes + " hóspede(s)</small>" +
       '<span class="gd-trilho gd-ocup"><i style="width:' + Math.round(c.hoje.taxa * 100) + '%"></i></span>' +
       '<span class="gd-seta" aria-hidden="true">↗</span></button>';
@@ -305,7 +305,7 @@
 
   T.telas.relatorioshotel = function () {
     if (ST.lista === null) carregarConferencia();
-    var html = T.cabecalho("Relatórios em PDF", "Os relatórios completos da Direção saem de cada Conferência do Fechamento (relatórios do DataHotel). Abaixo, também um relatório rápido com os dados do sistema.");
+    var html = T.cabecalho("Relatórios em PDF", "Os relatórios da Direção e um relatório rápido do período.");
     var u = ST.ultima;
     if (u && u.relatorios && u.relatorios.length) {
       T._confRelatorios = u.relatorios;
@@ -350,7 +350,7 @@
     if (conf) {
       l.push("", "Conferência do fechamento (" + diaBR(conf.inicio) + " a " + diaBR(conf.fim) + "): " + conf.ok + " batem, " + conf.divergentes + " divergente(s), " + conf.atencao + " com atenção.");
       (conf.resultado || []).filter(function (r) { return r.situacao !== "OK"; }).forEach(function (r) {
-        l.push("  • " + SIT[r.situacao] + " — " + r.titulo + ((r.detalhes || [])[0] ? ": " + r.detalhes[0] : ""));
+        l.push("  • " + SIT[r.situacao] + ": " + r.titulo + ((r.detalhes || [])[0] ? ": " + r.detalhes[0] : ""));
       });
     }
     l.push("", "O relatório completo vai em PDF.");
@@ -541,10 +541,11 @@
     var soma = function (f, k, v) { formas[f] = formas[f] || { dh: 0, comp: 0, conf: 0, nao: 0 }; formas[f][k] += v; };
     recs.forEach(function (r) { var f = r.forma || "OUTRO", v = r.valorBruto || 0; soma(f, "dh", v); if (r.confirmadoBanco === "SIM") soma(f, "conf", v); if (r.confirmadoBanco === "NAO") soma(f, "nao", v); });
     comps.forEach(function (c) { soma(c.forma || "OUTRO", "comp", c.valor || 0); });
-    var html = T.cabecalho("Comprovantes do Dia", "O recepcionista que recebeu lança a filipeta do cartão, o Pix, o dinheiro ou o depósito, com a foto. No check-out de hóspede de empresa conveniada, lança o checkout assinado. O sistema compara com o DataHotel.",
+    var html = T.cabecalho("Comprovantes do Dia", "Filipetas, Pix e depósitos do dia, comparados com o DataHotel.",
       '<button class="botao" data-acao="pdf-comprovante">Enviar PDF do Pix</button> <button class="botao" data-acao="comp-novo" data-id="FATURADO">Checkout de empresa</button> <button class="botao primario" data-acao="comp-novo">Lançar comprovante</button>');
     html += '<div class="filtro-periodo"><label>Dia <input type="date" id="comp-dia" value="' + esc(d) + '"></label><button class="botao" data-acao="comp-dia">Ver dia</button></div>';
     var chaves = Object.keys(formas);
+    if (!comps.length && !recs.length) return html + '<div class="painel">' + U.vazioHtml("Nada neste dia", "Nenhum comprovante lançado e nenhum recebimento do DataHotel em " + diaBR(d) + ".") + "</div>";
     html += U.painelHtml("Resumo do dia por forma de pagamento", diaBR(d), chaves.length ? U.tabelaHtml([
       { rotulo: "Forma", conteudo: function (k) { return esc(nomeComp(k)); } },
       { rotulo: "No DataHotel", direita: true, conteudo: function (k) { return brl(formas[k].dh); } },
@@ -565,9 +566,10 @@
         '<span class="linha-valor">' + (c.valor ? brl(c.valor) : "—") + "</span>" + (c.foto ? '<button type="button" class="botao miudo" data-acao="comp-foto" data-id="' + c.id + '">Trocar foto</button>' : "") + "</div>";
     };
     var compPag = comps.filter(function (c) { return c.forma !== "FATURADO"; }), compEmp = comps.filter(function (c) { return c.forma === "FATURADO"; });
-    html += U.painelHtml("Comprovantes de pagamento", compPag.length ? compPag.length + " · " + brl(compPag.reduce(function (a, c) { return a + (c.valor || 0); }, 0)) : "",
+    if (!comps.length) html += U.painelHtml("Comprovantes lançados", "", U.vazioHtml("Nenhum comprovante lançado neste dia", ""));
+    if (comps.length) html += U.painelHtml("Comprovantes de pagamento", compPag.length ? compPag.length + " · " + brl(compPag.reduce(function (a, c) { return a + (c.valor || 0); }, 0)) : "",
       compPag.length ? '<div class="linhas">' + compPag.map(linhaComp).join("") + "</div>" : U.vazioHtml("Nenhum comprovante lançado neste dia", "Filipeta de cartão, Pix, dinheiro ou depósito: quem recebeu lança, com a foto."));
-    html += U.painelHtml("Checkouts assinados de empresas", compEmp.length ? compEmp.length + " · " + brl(compEmp.reduce(function (a, c) { return a + (c.valor || 0); }, 0)) : "",
+    if (comps.length) html += U.painelHtml("Checkouts assinados de empresas", compEmp.length ? compEmp.length + " · " + brl(compEmp.reduce(function (a, c) { return a + (c.valor || 0); }, 0)) : "",
       compEmp.length ? '<div class="linhas">' + compEmp.map(linhaComp).join("") + "</div>" : U.vazioHtml("Nenhum checkout de empresa neste dia", "Hóspede de empresa conveniada: foto do checkout assinado, enviada pelo recepcionista."));
 
     html += U.painelHtml("Recebimentos do DataHotel · confirmado no banco?", recs.length + " recebimento(s)", recs.length ? '<div class="conf-lista">' + recs.map(function (r) {

@@ -52,7 +52,7 @@
   };
 
   T.telas.conferencia = function () {
-    var html = T.cabecalho("Conferência do Fechamento", "Envie os relatórios exportados do DataHotel. O sistema cruza um com o outro e mostra o que não bate. Nada é alterado no DataHotel.");
+    var html = T.cabecalho("Conferência do Fechamento", "Cruza os relatórios do DataHotel e mostra o que não bate.");
     if (!L.USA_BACKEND) return html + '<div class="painel" style="padding:20px">A conferência automática precisa do servidor ligado (versão publicada).</div>';
     if (ST.hist === null) carregar();
 

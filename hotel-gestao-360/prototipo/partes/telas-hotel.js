@@ -59,6 +59,8 @@
   T.filtros.dataHotel = T.filtros.dataHotel || L.hoje();
   function dataSel() { return T.filtros.dataHotel || L.hoje(); }
   function compSel() { return (T.filtros.mesHotel || dataSel().slice(0, 7)); }
+  var MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function mesBR(c) { return c && /^\d{4}-\d{2}$/.test(c) ? MESES_EXT[Number(c.slice(5, 7)) - 1] + " de " + c.slice(0, 4) : String(c || ""); }
   function brl(c) { return c == null ? "—" : L.brl(c); }
   function pct(x) { return (x * 100).toFixed(1).replace(".", ",") + "%"; }
   function horas(min) { var s = min < 0 ? "−" : ""; min = Math.abs(min); return s + Math.floor(min / 60) + "h" + String(min % 60).padStart(2, "0"); }
@@ -416,7 +418,7 @@
     var d = dataSel(), comp = compSel(), dia = H.frigobarDia(d), mes = H.frigobarMes(comp), nc = H.frigobarNaoCobrado(comp);
     exportavel("frigobar-" + comp, ["Produto", "Quantidade", "Preço médio", "Receita", "Custo", "Margem bruta"],
       mes.produtos.map(function (p) { return [p.produto, p.quantidade, H.reaisCsv(p.precoMedio), H.reaisCsv(p.receita), H.reaisCsv(p.custo), H.reaisCsv(p.margem)]; }));
-    var html = T.cabecalho("Frigobar", "A recepção preenche a planilha do turno: quanto recebeu e quanto vendeu de cada produto. Valor = quantidade vendida × preço de venda.",
+    var html = T.cabecalho("Frigobar", "Planilha do turno da recepção: o que entrou e o que vendeu de cada produto.",
       (L.estado.frigobarProdutos.length && T.podeEditar() ? '<button class="botao primario" data-acao="frig-planilha">Preencher planilha do turno</button> ' : "") + botaoNovo("frigobarProdutos", "Novo produto"));
     html += barraData() + '<div class="barra-ferramentas" style="margin-top:-8px"><span class="filtro-rotulo">Mês</span><input type="month" class="hotel-filtro" data-chave="mesHotel" value="' + comp + '"></div>';
     html += kpis([
@@ -655,7 +657,7 @@
       if (st.hist === null) carregarHistorico();
       var tipoAtual = tipoSrv();
       if (st.previa && st.previa.tipo !== tipoAtual) st.previa = null;
-      var html = T.cabecalho("Importações DataHotel", "Envie o relatório exportado do DataHotel. Você confere a prévia antes de qualquer gravação no banco.");
+      var html = T.cabecalho("Importações DataHotel", "Envie o relatório do DataHotel e confira a prévia antes de gravar.");
       html += '<div class="painel imp-painel">' +
         '<div class="imp-passo"><span class="imp-num">1</span><div class="imp-passo-corpo"><h3>O que você vai importar</h3><div class="imp-tipos">' +
         Object.keys(TIPOS_SRV).map(function (k) {
@@ -825,10 +827,10 @@
     var soma = function (f) { return ts.reduce(function (a, x) { return a + f(x); }, 0); };
     exportavel("cartoes-" + comp, ["Data venda", "Modalidade", "Operadora", "Bandeira", "Parcelas", "Código", "Venda", "Taxa", "Antecipação", "Esperado", "Previsto", "Depósito", "Depositado", "Diferença", "Status"],
       ts.map(function (x) { var t = x.t; return [t.dataVenda, t.modalidade, t.operadora, t.bandeira, t.parcelas, t.codigoTransacao, H.reaisCsv(t.valorVenda), H.reaisCsv(t.taxa), H.reaisCsv(t.antecipacao), H.reaisCsv(x.c.esperado), t.dataPrevista, t.dataDeposito, H.reaisCsv(t.valorDepositado), H.reaisCsv(x.c.diferenca), x.c.status]; }));
-    var html = T.cabecalho("Cartões e Depósitos", "Venda no cartão não é dinheiro na conta: só vira recebido quando o depósito é conciliado. Taxa e antecipação aparecem separadas.", botaoNovo("transacoesCartao", "Lançar venda"));
+    var html = T.cabecalho("Cartões e Depósitos", "Venda no cartão só vira recebido quando o depósito cai na conta.", botaoNovo("transacoesCartao", "Lançar venda"));
     html += barraData(true);
     html += kpis([
-      { rotulo: "Vendido no cartão", valor: brl(soma(function (x) { return x.t.valorVenda; })), nota: comp },
+      { rotulo: "Vendido no cartão", valor: brl(soma(function (x) { return x.t.valorVenda; })), nota: mesBR(comp) },
       { rotulo: "Taxas + antecipação", valor: brl(soma(function (x) { return (x.t.taxa || 0) + (x.t.antecipacao || 0); })), nota: "custo financeiro" },
       { rotulo: "Depositado", valor: brl(soma(function (x) { return x.t.valorDepositado || 0; })), nota: "conforme extrato", hero: true },
       { rotulo: "Divergentes / atrasados", valor: String(ts.filter(function (x) { return x.c.status === "DIVERGENTE" || x.c.status === "ATRASADO"; }).length), nota: "exigem conferência", tom: "critico" }
@@ -877,7 +879,7 @@
       { rotulo: "", direita: true, conteudo: function (x) { return x.s !== "PAGO" && x.s !== "CANCELADO" && podeFinanceiro() ? '<button class="botao miudo" data-acao="hotel-baixar-boleto" data-id="' + x.b.id + '">Dar baixa</button> <button class="botao miudo" data-acao="hotel-cobrar" data-id="boleto:' + x.b.id + '">Cobrar</button>' : ""; } }
     ], bs, { tituloVazio: "Nenhum boleto lançado" }));
     var nfs = L.estado.notasFiscais.filter(function (n) { return n.competencia === compSel(); });
-    html += U.painelHtml("Notas fiscais · " + compSel(), "emitidas fora do sistema; aqui ficam número, valor e situação", U.tabelaHtml([
+    html += U.painelHtml("Notas fiscais · " + mesBR(compSel()), "emitidas fora do sistema; aqui ficam número, valor e situação", U.tabelaHtml([
       { rotulo: "Número", conteudo: function (n) { return U.esc(n.numero) + (n.serie ? "/" + U.esc(n.serie) : ""); } },
       { rotulo: "Empresa", conteudo: function (n) { var e = L.buscarPorId("empresas", n.empresaId); return U.esc(e ? (e.nomeFantasia || e.razaoSocial) : ""); } },
       { rotulo: "Emissão", conteudo: function (n) { return L.dataBR(n.emissao); } },
@@ -910,7 +912,7 @@
     U.abrirModal({ titulo: modelo, sub: e ? (e.emailFinanceiro || "") + " · " + (e.telefone || "") : "",
       corpo: '<textarea id="cob-texto" style="width:100%;min-height:180px">' + U.esc(texto) + "</textarea>" +
         '<p class="secundario">O envio sai pelo seu e-mail ou WhatsApp (não há canal automático autorizado ainda). Registre aqui o envio para o histórico.</p>' +
-        (hist.length ? "<p><strong>Histórico:</strong><br>" + hist.map(function (c) { return L.dataBR(c.data) + " · " + U.esc(c.canal) + " · " + U.esc(c.modelo) + (c.resposta ? " — " + U.esc(c.resposta) : ""); }).join("<br>") + "</p>" : ""),
+        (hist.length ? "<p><strong>Histórico:</strong><br>" + hist.map(function (c) { return L.dataBR(c.data) + " · " + U.esc(c.canal) + " · " + U.esc(c.modelo) + (c.resposta ? ": " + U.esc(c.resposta) : ""); }).join("<br>") + "</p>" : ""),
       acoes: [
         { rotulo: "Fechar", aoClicar: U.fecharModal },
         { rotulo: "Abrir no e-mail", aoClicar: function () { window.open("mailto:" + encodeURIComponent((e && e.emailFinanceiro) || "") + "?subject=" + encodeURIComponent(modelo) + "&body=" + encodeURIComponent(U.el("cob-texto").value)); } },
@@ -939,7 +941,7 @@
     exportavel("empresas-faturadas-" + comp, ["Empresa", "CNPJ", "Hóspede", "Apto", "Reserva", "Entrada", "Saída", "Diárias", "Valor faturado", "Origem do valor"],
       itens.map(function (x) { return [x.empresa ? x.empresa.razaoSocial : "(sem empresa definida)", x.empresa ? x.empresa.cnpj || "" : "", x.hospede, x.apartamento, x.reserva, x.checkin, x.checkout, x.diarias, H.reaisCsv(x.valor), x.fonte]; }));
 
-    var html = T.cabecalho("Faturamento de Empresas", "O que foi lançado como Faturar empresa no DataHotel, separado por empresa. Daqui sai o relatório mensal das empresas faturadas.",
+    var html = T.cabecalho("Faturamento de Empresas", "O faturado de cada empresa no mês e o relatório para emitir nota e boleto.",
       (itens.length ? '<button class="botao" data-acao="fat-empresas-pdf">Relatório do mês (PDF)</button> ' : "") + botaoNovo("empresas", "Nova empresa"));
     html += barraData(true);
     html += kpis([
@@ -952,7 +954,7 @@
     if (semEmpresa.length) {
       var opcoes = L.estado.empresas.slice().sort(function (a, b) { return nomeE(a).localeCompare(nomeE(b)); })
         .map(function (e) { return '<option value="' + e.id + '">' + U.esc(nomeE(e)) + "</option>"; }).join("");
-      html += U.painelHtml("Defina a empresa destas hospedagens", "O DataHotel não informa a empresa na reserva. Escolha uma vez e o sistema guarda.", U.tabelaHtml([
+      html += U.painelHtml("Defina a empresa destas hospedagens", "a reserva no DataHotel veio sem empresa", U.tabelaHtml([
         { rotulo: "Saída", conteudo: function (x) { return L.dataBR(x.data).slice(0, 5); } },
         { rotulo: "Hóspede", conteudo: function (x) { return '<div class="principal">' + U.esc(x.hospede || "Hóspede sem nome") + '</div><div class="secundario">Apto ' + U.esc(x.apartamento || "?") + (x.reserva ? " · reserva " + U.esc(x.reserva) : "") + "</div>"; } },
         { rotulo: "Valor", direita: true, conteudo: function (x) { return "<strong>" + brl(x.valor) + "</strong>"; } },
@@ -983,7 +985,7 @@
         { rotulo: "Período", conteudo: function (x) { return x.checkin ? L.dataBR(x.checkin).slice(0, 5) + " a " + L.dataBR(x.checkout).slice(0, 5) : L.dataBR(x.data).slice(0, 5); } },
         { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.diarias || "—"; } },
         { rotulo: "Valor", direita: true, conteudo: function (x) { return "<strong>" + brl(x.valor) + "</strong>"; } },
-        { rotulo: "", direita: true, conteudo: function (x) { return x.hospedagem && T.podeEditar() ? '<button class="botao miudo" data-acao="fat-trocar-empresa" data-id="' + x.hospedagem.id + '">Trocar empresa</button>' : ""; } }
+        { rotulo: "", direita: true, conteudo: function (x) { return x.hospedagem && T.podeEditar() ? '<span class="acoes-linha"><button class="botao miudo" data-acao="fat-trocar-empresa" data-id="' + x.hospedagem.id + '">Trocar empresa</button></span>' : ""; } }
       ], c.itens), '<button class="botao miudo" data-acao="fat-empresa-pdf" data-id="' + e.id + '">Demonstrativo (PDF)</button> <button class="botao miudo" data-acao="hotel-empresa-ver" data-id="' + e.id + '">Regras</button>');
     });
     if (!itens.length) html += '<div class="painel">' + vazio("Nada faturado para empresas neste mês", "Aparece aqui quando a recepção fechar uma conta como Faturar empresa no DataHotel.") + "</div>";
@@ -1105,9 +1107,9 @@
   T.telas.recorrentes = function () {
     var comp = compSel(), hoje = L.hoje();
     var contas = L.estado.contas.filter(function (c) { return H.noMes(c.vencimento, comp); });
-    var html = T.cabecalho("Contas Fixas e Calendário", "Recorrência gera PREVISÃO (rascunho), nunca pagamento. O pagamento continua em Contas a Pagar, com aprovação.",
+    var html = T.cabecalho("Contas Fixas e Calendário", "As contas que se repetem todo mês e o calendário de vencimentos.",
       (T.podeEditar() ? '<button class="botao" data-acao="pdf-conta" title="Lança a conta do mês a partir da fatura">Enviar fatura (PDF)</button> ' : "") +
-      botaoNovo("contasRecorrentes", "Nova conta recorrente") + ' <button class="botao" data-acao="hotel-gerar-recorrentes">Gerar previsões de ' + comp + "</button>");
+      botaoNovo("contasRecorrentes", "Nova conta recorrente") + ' <button class="botao" data-acao="hotel-gerar-recorrentes">Gerar previsões do mês</button>');
     html += barraData(true);
     if (!L.estado.contasRecorrentes.length) html += '<div class="painel">' + vazio("Nenhuma conta recorrente", "Cadastre internet, energia, água, telefone, placa solar e outras contas fixas.", { acao: "hotel-recorrentes-padrao", rotulo: "Criar as contas fixas iniciais" }) + "</div>";
     else html += U.painelHtml("Recorrências", "", U.tabelaHtml([
@@ -1130,7 +1132,7 @@
         (cs.length ? '<span class="cal-v">' + L.brl(tot) + "</span><span class=\"cal-q\">" + cs.length + " conta(s)</span>" : "") +
         (cs.length || fl.insuficiente || d === dias || d === 1 || fl.saldoProjetado !== fluxo.linhas[d - 2].saldoProjetado ? '<span class="cal-s' + (fl.insuficiente ? " neg" : "") + '">saldo ' + L.brl(fl.saldoProjetado) + "</span>" : "") + "</div>");
     }
-    html += U.painelHtml("Calendário financeiro · " + comp, "verde pago · amarelo a pagar · vermelho vencido · saldo aparece quando muda",
+    html += U.painelHtml("Calendário financeiro · " + mesBR(comp), "verde pago · amarelo a pagar · vermelho vencido · saldo aparece quando muda",
       '<div class="cal-grade">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(function (x) { return '<div class="cal-cab">' + x + "</div>"; }).join("") + cel.join("") + "</div>");
     var alertas = L.estado.contas.filter(function (c) { return c.status !== "PAGO" && c.status !== "CANCELADO" && H.marcoAlerta(c.vencimento, hoje); });
     if (alertas.length) html += U.painelHtml("Alertas de vencimento de hoje", "um aviso por marco: 7, 3, 1 dia, no dia e depois", U.tabelaHtml([
@@ -1158,11 +1160,11 @@
     T.saldoInicialFluxo = saldoIni;
     exportavel("fluxo-" + comp, ["Data", "Entradas", "Saídas", "Saldo realizado", "Recebimentos previstos", "Pagamentos previstos", "Saldo projetado"],
       f.linhas.map(function (l) { return [l.data, H.reaisCsv(l.entradas), H.reaisCsv(l.saidas), H.reaisCsv(l.saldoRealizado), H.reaisCsv(l.recebimentosPrevistos), H.reaisCsv(l.pagamentosPrevistos), H.reaisCsv(l.saldoProjetado)]; }));
-    var html = T.cabecalho("Fluxo de Caixa", "Realizado só com o que entrou e saiu de fato. Conta a receber fica no previsto até ser liquidada.");
+    var html = T.cabecalho("Fluxo de Caixa", "O que entrou e saiu de fato e o que está previsto para o mês.");
     html += barraData(true) + '<div class="barra-ferramentas" style="margin-top:-8px"><span class="filtro-rotulo">Saldo inicial (R$)</span><input type="number" step="0.01" class="hotel-filtro" data-chave="fluxoSaldoReais" value="' + (saldoIni / 100).toFixed(2) + '"></div>';
     var soma = function (k) { return f.linhas.reduce(function (a, l) { return a + l[k]; }, 0); };
     html += kpis([
-      { rotulo: "Entradas realizadas", valor: brl(soma("entradas")), nota: comp },
+      { rotulo: "Entradas realizadas", valor: brl(soma("entradas")), nota: mesBR(comp) },
       { rotulo: "Saídas realizadas", valor: brl(soma("saidas")), nota: "contas pagas + saídas de caixa" },
       { rotulo: "Saldo realizado", valor: brl(f.saldoFinalRealizado), nota: "fim do mês", hero: true },
       { rotulo: "Saldo projetado", valor: brl(f.saldoFinalProjetado), nota: f.diasInsuficientes.length ? f.diasInsuficientes.length + " dia(s) com caixa insuficiente" : "sem falta prevista", tom: f.diasInsuficientes.length ? "critico" : "" }
@@ -1191,10 +1193,10 @@
     });
     exportavel("ponto-" + comp, ["Funcionário", "Marcações", "Horas trabalhadas", "Extras", "Atrasos", "Faltas", "Saldo do mês", "Diárias", "Valor diárias", "Pendente"],
       linhas.map(function (l) { return [l.f.nome, l.marcacoes, horas(l.trabalhados), horas(l.extras), horas(l.atrasos), l.faltas, horas(l.saldo), l.diarias.quantidade, H.reaisCsv(l.diarias.base), H.reaisCsv(l.diarias.pendente)]; }));
-    var html = T.cabecalho("Ponto e Diárias", "Marcação original nunca é alterada: correção vira ajuste justificado e aprovado. Este controle é gerencial — se virar ponto oficial, precisa atender à Portaria 671/2021.",
+    var html = T.cabecalho("Ponto e Diárias", "Marcações, ajustes e diárias pagas no mês.",
       botaoNovo("marcacoesPonto", "Lançar marcação") + " " + botaoNovo("diarias", "Lançar diária"));
     html += barraData(true);
-    html += U.painelHtml("Resumo do mês · " + comp, dias + " dias", U.tabelaHtml([
+    html += U.painelHtml("Resumo do mês · " + mesBR(comp), dias + " dias", U.tabelaHtml([
       { rotulo: "Funcionário", conteudo: function (l) { return '<div class="principal">' + U.esc(l.f.nome) + '</div><div class="secundario">' + U.esc(l.f.cargo || "") + "</div>"; } },
       { rotulo: "Trabalhadas", direita: true, conteudo: function (l) { return horas(l.trabalhados); } },
       { rotulo: "Extras", direita: true, conteudo: function (l) { return horas(l.extras); } },
@@ -1212,7 +1214,7 @@
       var semPag = folha.every(function (x) { return !x.valorSalario && !x.dataPagamento; });
       // Observação igual em todos (ex.: "parcial, ponto de 01 a 13/11") vira um aviso só, no topo.
       var obsComum = folha.length > 1 && folha.every(function (x) { return x.observacoes && x.observacoes === folha[0].observacoes; }) ? folha[0].observacoes : "";
-      html += U.painelHtml("Folha do mês · " + comp, folha.length + " funcionários",
+      html += U.painelHtml("Folha do mês · " + mesBR(comp), folha.length + " funcionários",
         (obsComum || semPag ? '<p class="fl-aviso">' + U.esc(obsComum || "Salários e pagamentos deste mês ainda não foram lançados.") + "</p>" : "") +
         '<div class="fl-lista"><div class="fl-item fl-cab"><span>Funcionário</span><span>Horas trabalhadas</span><div class="fl-cels"><span>Horas extras</span><span>Noturnas</span><span>Atrasos</span><span>Faltas</span></div></div>' +
         folha.map(function (x) {
@@ -1272,7 +1274,7 @@
     var feitos = reg.passosHotel || {};
     var html = T.cabecalho("Fechamento do Mês", "Roteiro do §27: cada etapa é conferida e marcada; a Direção aprova e fecha.");
     html += barraData(true);
-    html += kpis([{ rotulo: "Status", valor: (ROT[st] || st), nota: comp, hero: true }, { rotulo: "Pendências automáticas", valor: String(pend.length), nota: "caixa, cartão, frigobar, boletos", tom: pend.length ? "critico" : "" },
+    html += kpis([{ rotulo: "Status", valor: (ROT[st] || st), nota: mesBR(comp), hero: true }, { rotulo: "Pendências automáticas", valor: String(pend.length), nota: "caixa, cartão, frigobar, boletos", tom: pend.length ? "critico" : "" },
       { rotulo: "Etapas conferidas", valor: Object.keys(feitos).length + " / " + passos.length, nota: "" }]);
     if (pend.length) {
       var cx = pend.filter(function (p) { return p.tipo === "caixa"; }), resto = pend.filter(function (p) { return p.tipo !== "caixa"; });

@@ -1099,19 +1099,19 @@ T.telas.contas = function () {
   }).sort(function (a, b) { return String(a.vencimento).localeCompare(String(b.vencimento)); });
 
   var html = T.cabecalho("Contas a Pagar",
-    "Levantamento do mês, o que falta lançar e o que espera liberação. O status vira vencido sozinho quando a data passa.",
+    "O mês das contas: pagas, a pagar, esperando liberação e o que falta lançar.",
     (mes !== "todos" && lev.contas.length ? '<button class="botao" data-acao="contas-levantamento-pdf">Levantamento do mês (PDF)</button> ' : "") +
     (T.podeEditar() && T.enviarPdf ? '<button class="botao" data-acao="pdf-conta">Enviar boleto ou nota (PDF)</button> ' : "") + T.botaoNovo("nova-conta", "Lançar conta"));
 
   if (mes !== "todos") {
     html += '<div class="grade-kpi">' + [
-      { rotulo: "Total do mês", valor: L.brl(lev.total), nota: lev.contas.length + " conta(s) com vencimento em " + T.nomeMes(mes), hero: true },
-      { rotulo: "Pago", valor: L.brl(lev.pago), nota: lev.pagas.length + " conta(s) paga(s)" },
-      { rotulo: "Falta pagar", valor: L.brl(lev.aPagar), nota: lev.abertas.length + " em aberto" + (lev.vencidas.length ? " · " + lev.vencidas.length + " vencida(s)" : ""), tom: lev.vencidas.length ? "critico" : "" },
+      { rotulo: "Total do mês", valor: L.brl(lev.total), nota: (lev.contas.length === 1 ? "1 conta" : lev.contas.length + " contas") + " com vencimento em " + T.nomeMes(mes), hero: true },
+      { rotulo: "Pago", valor: L.brl(lev.pago), nota: lev.pagas.length === 1 ? "1 conta paga" : lev.pagas.length + " contas pagas" },
+      { rotulo: "Falta pagar", valor: L.brl(lev.aPagar), nota: lev.abertas.length + " em aberto" + (lev.vencidas.length ? " · " + lev.vencidas.length + (lev.vencidas.length === 1 ? " vencida" : " vencidas") : ""), tom: lev.vencidas.length ? "critico" : "" },
       { rotulo: "Esperando liberação", valor: String(lev.aguardando.length), nota: lev.aguardando.length ? L.brl(lev.aguardando.reduce(function (a, c) { return a + c.valor; }, 0)) + " para a Direção aprovar" : "nada esperando", tom: lev.aguardando.length ? "atencao" : "" }
     ].map(U.kpiHtml).join("") + "</div>";
     if (lev.faltando.length) {
-      html += U.painelHtml("Falta lançar neste mês", lev.faltando.length + " conta(s) fixa(s) sem lançamento", U.tabelaHtml([
+      html += U.painelHtml("Falta lançar neste mês", (lev.faltando.length === 1 ? "1 conta fixa sem lançamento" : lev.faltando.length + " contas fixas sem lançamento"), U.tabelaHtml([
         { rotulo: "Conta", conteudo: function (r) { return '<div class="principal">' + U.esc(r.descricao) + '</div><div class="secundario">' + ((r.tipoConta || "FIXA") === "VARIAVEL" ? "variável" : "fixa") + (r.dia ? " · vence todo dia " + r.dia : "") + "</div>"; } },
         { rotulo: "Previsto", direita: true, conteudo: function (r) { return r.valorPrevisto > 1 ? L.brl(r.valorPrevisto) : "—"; } },
         { rotulo: "", direita: true, conteudo: function () { return T.podeEditar() ? '<button class="botao miudo" data-acao="nova-conta">Lançar</button>' : ""; } }

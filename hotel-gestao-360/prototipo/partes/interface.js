@@ -563,6 +563,14 @@ U.tabelaHtml = function (colunas, linhas, opcoes) {
   if (linhas.length === 0) {
     return U.vazioHtml(o.tituloVazio || "Nada cadastrado ainda", o.textoVazio || "");
   }
+  // Coluna em que nenhuma linha tem informação ("—" ou vazio) só ocupa espaço: some.
+  var vaziaTxt = function (html) { var t = String(html == null ? "" : html).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim(); return t === "" || t === "—" || t === "-"; };
+  if (linhas.length > 1) {
+    colunas = colunas.filter(function (c, i) {
+      if (i === 0 || !c.rotulo || c.manter) return true;
+      return !linhas.every(function (l, k) { return vaziaTxt(c.conteudo(l, k)); });
+    });
+  }
   var cab = colunas.map(function (c) {
     return '<th' + (c.direita ? ' class="direita"' : "") + ">" + U.esc(c.rotulo) + "</th>";
   }).join("");
@@ -576,9 +584,12 @@ U.tabelaHtml = function (colunas, linhas, opcoes) {
       if (c.secundaria) classes.push("col-secundaria");
       // `data-rotulo` carrega o cabeçalho para dentro da célula: no celular a
       // tabela vira lista de cartões e cada valor precisa dizer o que é.
+      var html = c.conteudo(linha, indice);
+      // Zero numa coluna de valores fica apagado: o olho vai para o que tem número.
+      if (c.direita && /^(R\$\s?)?0(,00)?$|^—$/.test(String(html).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim())) classes.push("zero");
       return "<td" + (classes.length ? ' class="' + classes.join(" ") + '"' : "") +
         ' data-rotulo="' + U.esc(c.rotulo || "") + '">' +
-        c.conteudo(linha, indice) + "</td>";
+        html + "</td>";
     }).join("");
     // `selecionada` marca a linha que está aberta no detalhe: sem isso, quem
     // rola de volta não sabe de quem era o número que acabou de ver.
@@ -588,11 +599,13 @@ U.tabelaHtml = function (colunas, linhas, opcoes) {
     return "<tr" + (classes.length ? ' class="' + classes.join(" ") + '"' : "") +
       (o.aoClicarLinha ? ' data-linha="' + U.esc(linha.id) + '"' : "") + ">" + celulas + "</tr>";
   }).join("");
+  // Busca só ajuda em lista comprida; em poucas linhas é ruído.
+  if (linhas.length <= 8) o = Object.assign({}, o, { buscaLocal: null });
   var busca = o.buscaLocal
     ? '<div class="lista-pesquisavel"><div class="lista-busca"><label><span>Buscar nesta lista</span>' +
       '<input type="search" data-busca-lista aria-label="Buscar nesta lista" placeholder="' +
       U.esc(o.buscaLocal) + '" autocomplete="off"></label>' +
-      '<span class="lista-busca-contagem" aria-live="polite">' + linhas.length + ' registros</span></div>'
+      '<span class="lista-busca-contagem" aria-live="polite">' + linhas.length + (linhas.length === 1 ? ' registro' : ' registros') + '</span></div>'
     : "";
   return busca + '<div class="rolagem"><table><thead><tr>' + cab + "</tr></thead><tbody>" + corpo +
     '</tbody></table></div>' + (o.buscaLocal
