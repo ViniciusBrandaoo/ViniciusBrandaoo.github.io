@@ -162,48 +162,129 @@
 
   T.telas.painelhotel = function () {
     if (ST.lista === null) carregarConferencia();
-    var p = periodo(), c = calcular(p.ini, p.fim), u = ST.ultima;
-    var html = T.cabecalho("Painel do Hotel", "Resumo do período com os dados importados do DataHotel e a última conferência do fechamento.",
+    var p = periodo(), c = calcular(p.ini, p.fim), u = ST.ultima, hoje = L.hoje();
+    var curto = function (v) {
+      var a = Math.abs(v) / 100;
+      if (a >= 1e6) return "R$ " + (v / 1e8).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " mi";
+      if (a >= 1e3) return "R$ " + (v / 1e5).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil";
+      return brl(v);
+    };
+    var nome = ((L.estado.usuario && L.estado.usuario.nome) || "").split(" ")[0];
+    var html = '<div class="tela-dashboard gd">';
+    html += T.cabecalho("Painel do Hotel",
+      (T.saudacao ? T.saudacao() + (nome ? ", " + nome : "") + ". " : "") + "Acompanhe o hotel de " + diaBR(p.ini) + " a " + diaBR(p.fim) + ".",
       '<button class="botao" data-ir="relatorioshotel">Relatório em PDF</button>');
     html += filtroPeriodo("ph");
-    html += '<div class="grade-kpi">' + [
-      { rotulo: "Recebido no período", valor: brl(c.total), nota: c.qtd + " recebimento(s)", destino: "caixa" },
-      { rotulo: "Ocupação hoje", valor: Math.round(c.hoje.taxa * 100) + "%", nota: c.hoje.ocupados + " de " + (c.hoje.total - (L.estado.configHotel.ocupacaoExcluiBloqueados ? c.hoje.bloqueados : 0)) + " aptos à venda", destino: "hospedagem" },
-      { rotulo: "A receber de hóspedes", valor: brl(c.pendente), nota: c.saldos.length + " hospedagem(ns)", tom: c.pendente ? "atencao" : "" },
-      { rotulo: "Faturado para empresas", valor: brl(c.faturar), nota: "a cobrar das empresas", tom: c.faturar ? "atencao" : "", destino: "empresas" },
-      { rotulo: "Última conferência", valor: u ? (u.divergentes ? String(u.divergentes) : "Tudo bate") : "—", nota: u ? (u.divergentes ? (u.divergentes === 1 ? "divergência" : "divergências") + " · " : "") + "em " + String(quando(u.criadoEm)).slice(0, 5) : (ST.carregando ? "carregando…" : "nenhuma ainda"), tom: u && u.divergentes ? "critico" : "", destino: "conferencia" }
-    ].map(U.kpiHtml).join("") + "</div>";
 
-    html += '<div class="grade-2">' +
-      U.painelHtml("Recebido por forma de pagamento", diaBR(p.ini) + " a " + diaBR(p.fim), c.formas.length ? barras(c.formas, function (x) { return nomeForma(x.forma); }, function (x) { return x.valor; }) : '<p class="secundario" style="padding:16px 20px">Sem recebimentos no período.</p>') +
-      U.painelHtml("Recebido por dia", c.dias.length ? "média " + brl(Math.round(c.total / c.dias.length)) + " · maior " + brl(c.dias.reduce(function (m, x) { return Math.max(m, x.valor); }, 0)) : "", c.dias.length ? colunas(c.dias) : U.vazioHtml("Sem recebimentos no período", "")) +
-      "</div>";
+    // ---- prazos do mês: notas e boletos das empresas (até o dia 5) e as contas fixas
+    var comp = hoje.slice(0, 7);
+    var mesAnt = (function () { var a = Number(comp.slice(0, 4)), m = Number(comp.slice(5, 7)) - 1; if (!m) { a--; m = 12; } return a + "-" + String(m).padStart(2, "0"); })();
+    var nomeMes = T.nomeMes ? T.nomeMes : function (x) { return x; };
+    var lev = T.levantamentoContas ? T.levantamentoContas(comp) : { faltando: [], contas: [] };
+    var dias = H.diasDoMes(comp);
+    var prazos = [{ nome: "Notas e boletos das empresas", detalhe: "faturamento de " + nomeMes(mesAnt).replace(/ de \d{4}$/, ""), data: comp + "-05", ir: "empresas" }];
+    (L.estado.contasRecorrentes || []).filter(function (r) { return r.ativa !== false && r.dia && (r.periodicidade || "MENSAL") === "MENSAL"; }).forEach(function (r) {
+      var falta = lev.faltando.indexOf(r) !== -1;
+      prazos.push({ nome: r.descricao, detalhe: falta ? "falta lançar" : "lançada", data: comp + "-" + String(Math.min(r.dia, dias)).padStart(2, "0"), ir: "contas", feito: !falta });
+    });
+    prazos.sort(function (a, b) { return a.data.localeCompare(b.data); });
+    var proximo = prazos.filter(function (x) { return x.data >= hoje && !x.feito; })[0];
+    var diasProx = proximo ? H.diasEntre(hoje, proximo.data) : null;
 
-    if (u) {
-      var probl = (u.resultado || []).filter(function (r) { return r.situacao !== "OK"; })
-        .sort(function (a, b) { return (a.situacao === "DIVERGENTE" ? 0 : 1) - (b.situacao === "DIVERGENTE" ? 0 : 1); });
-      html += U.painelHtml("O que a última conferência apontou", diaBR(u.inicio) + " a " + diaBR(u.fim), probl.length ?
-        '<div class="aponta">' + probl.map(function (r) {
-          var tom = r.situacao === "DIVERGENTE" ? "critico" : "atencao", ap = T.apontamento(r);
-          return '<button type="button" class="aponta-item" data-ir="conferencia">' +
-            '<span class="aponta-texto"><b>' + esc(ap.titulo) + "</b>" + (ap.resumo ? "<small>" + esc(ap.resumo) + "</small>" : "") + "</span>" +
-            '<span class="pastilha ' + tom + '">' + SIT[r.situacao] + "</span></button>";
-        }).join("") + "</div>"
-        : U.vazioHtml("Tudo bateu", ""));
+    // ---- linha 1: recebido, ocupação, próximo prazo
+    html += '<section class="gd-l1">';
+    html += '<button class="gd-card gd-heroi" data-ir="caixa"><span class="gd-rot">Recebido no período</span>' +
+      '<b class="gd-valor" data-contar="' + c.total + '">' + esc(brl(c.total)) + "</b>" +
+      '<small class="gd-sub">' + c.qtd + " recebimento(s) · " + diaBR(p.ini).slice(0, 5) + " a " + diaBR(p.fim).slice(0, 5) + "</small>" +
+      (c.formas.length > 1 ? '<span class="gd-pilha">' + c.formas.map(function (f, i) {
+        return '<i style="flex-grow:' + Math.max(f.valor, 1) + '" class="t' + (i % 5) + '"><span class="gd-dica"><b>' + esc(curto(f.valor)) + "</b> " + esc(nomeForma(f.forma)) +
+          "<small>" + Math.round(f.valor / Math.max(1, c.total) * 100) + "% do recebido</small></span></i>";
+      }).join("") + "</span>" : "") +
+      '<span class="gd-seta" aria-hidden="true">↗</span></button>';
+    var aVenda = c.hoje.total - (L.estado.configHotel.ocupacaoExcluiBloqueados ? c.hoje.bloqueados : 0);
+    html += '<button class="gd-card" data-ir="hospedagem"><span class="gd-rot">Ocupação hoje</span>' +
+      '<b class="gd-valor">' + Math.round(c.hoje.taxa * 100) + "%</b>" +
+      '<small class="gd-sub">' + c.hoje.ocupados + " de " + aVenda + " aptos à venda · " + c.hoje.hospedes + " hóspede(s)</small>" +
+      '<span class="gd-trilho gd-ocup"><i style="width:' + Math.round(c.hoje.taxa * 100) + '%"></i></span>' +
+      '<span class="gd-seta" aria-hidden="true">↗</span></button>';
+    if (proximo) {
+      var pr = Math.max(0, Math.min(1, 1 - diasProx / dias));
+      html += '<button class="gd-card gd-anel-card" data-ir="' + proximo.ir + '"><span class="gd-rot">Próximo prazo</span>' +
+        '<span class="gd-anel" style="--p:' + pr.toFixed(3) + '"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle cx="60" cy="60" r="52" class="v" pathLength="100"/></svg>' +
+        "<span><b>" + (diasProx === 0 ? "hoje" : diasProx) + "</b><small>" + (diasProx === 0 ? "" : diasProx === 1 ? "dia" : "dias") + "</small></span></span>" +
+        '<small class="gd-sub">' + esc(proximo.nome) + "</small></button>";
     }
+    html += "</section>";
 
-    var pend = (L.estado.pendencias || []).filter(function (x) { return x.status !== "Resolvida"; });
-    if (pend.length) {
-      var grupos = {};
-      pend.forEach(function (x) { var k = x.tipo || "Outras"; grupos[k] = (grupos[k] || 0) + 1; });
-      var ordem = Object.keys(grupos).sort(function (a, b) { return grupos[b] - grupos[a] || a.localeCompare(b); });
-      var resto = ordem.slice(3).reduce(function (s, k) { return s + grupos[k]; }, 0);
-      html += U.painelHtml("Pendências", pend.length + " em aberto",
-        '<div class="nota-linha"><span class="pend-grupos">' +
-        ordem.slice(0, 3).map(function (k) { return "<span><b>" + grupos[k] + "</b> " + esc(k.charAt(0).toLowerCase() + k.slice(1)) + "</span>"; }).join("") +
-        (resto ? "<span><b>" + resto + "</b> outras</span>" : "") +
-        '</span><button class="botao miudo" data-acao="pend-ir">Responder pendências</button></div>');
+    // ---- indicadores secundários
+    var fatComp = H.faturadasDoMes(comp).length ? comp : mesAnt;
+    var fat = H.faturadasDoMes(fatComp);
+    var semEmp = fat.filter(function (x) { return !x.empresa; });
+    var ind = [
+      { tom: c.pendente ? "atencao" : "", rot: "A receber de hóspedes", val: brl(c.pendente), nota: c.saldos.length + " hospedagem(ns) com saldo", ir: "hospedagem" },
+      { rot: "Faturado para empresas", val: brl(fat.reduce(function (a, x) { return a + x.valor; }, 0)), nota: nomeMes(fatComp) + (semEmp.length ? " · " + semEmp.length + " sem empresa" : "") , ir: "empresas" },
+      { tom: u && u.divergentes ? "alerta" : "", rot: "Última conferência", val: u ? (u.divergentes ? String(u.divergentes) : "Tudo bate") : "—", nota: u ? (u.divergentes ? (u.divergentes === 1 ? "divergência" : "divergências") + " · " : "") + "em " + String(quando(u.criadoEm)).slice(0, 5) : (ST.carregando ? "carregando…" : "nenhuma ainda"), ir: "conferencia" }
+    ];
+    html += '<section class="gd-l2">' + ind.map(function (k) {
+      return '<button class="gd-card gd-mini' + (k.tom ? " " + k.tom : "") + '" data-ir="' + k.ir + '"><span class="gd-rot">' + esc(k.rot) + '</span><b class="gd-valor">' + esc(k.val) + '</b><small class="gd-sub">' + esc(k.nota) + '</small><span class="gd-seta" aria-hidden="true">↗</span></button>';
+    }).join("") + "</section>";
+
+    // ---- atalhos
+    var atalhos = [
+      { modulo: "caixa", nome: "Fechamento de Caixa", detalhe: "Conferir o dia", icone: "financeiro" },
+      { modulo: "hospedagem", nome: "Hospedagem do Dia", detalhe: "Ocupação e extrato", icone: "hotel" },
+      { modulo: "conferencia", nome: "Conferência", detalhe: "O que bate e o que não", icone: "fechamento" },
+      { modulo: "empresas", nome: "Empresas", detalhe: "Faturamento e cobrança", icone: "contratos" },
+      { modulo: "contas", nome: "Contas a Pagar", detalhe: "Levantamento do mês", icone: "contas" }
+    ].filter(function (a) { return !T.podeVer || T.podeVer(a.modulo); });
+    html += '<nav class="dash-atalhos" aria-label="Acessos rápidos">' + atalhos.map(function (a) {
+      return '<button class="dash-atalho" data-ir="' + a.modulo + '">' + U.iconeSvg(a.icone, 20) +
+        "<span><strong>" + a.nome + "</strong><small>" + a.detalhe + '</small></span><span aria-hidden="true">↗</span></button>';
+    }).join("") + "</nav>";
+
+    // ---- linha 3: prioridades, prazos, faturado por empresa
+    var prio = [];
+    if (u) (u.resultado || []).filter(function (r) { return r.situacao !== "OK"; })
+      .sort(function (a, b) { return (a.situacao === "DIVERGENTE" ? 0 : 1) - (b.situacao === "DIVERGENTE" ? 0 : 1); })
+      .forEach(function (r) { var ap = T.apontamento(r); prio.push({ nivel: r.situacao === "DIVERGENTE" ? "critico" : "atencao", titulo: ap.titulo, detalhe: ap.resumo || "", ir: "conferencia" }); });
+    if (semEmp.length) prio.push({ nivel: "atencao", titulo: semEmp.length + (semEmp.length === 1 ? " hospedagem faturada sem empresa" : " hospedagens faturadas sem empresa"), detalhe: "Defina a empresa para emitir a nota de " + nomeMes(fatComp) + ".", ir: "empresas" });
+    var vencidas = (L.estado.contas || []).filter(function (x) { return L.statusConta(x) === "VENCIDO"; });
+    if (vencidas.length) prio.push({ nivel: "critico", titulo: vencidas.length + (vencidas.length === 1 ? " conta vencida" : " contas vencidas"), detalhe: brl(vencidas.reduce(function (a, x) { return a + x.valor; }, 0)) + " em Contas a Pagar.", ir: "contas" });
+    (L.estado.pendencias || []).filter(function (x) { return x.status !== "Resolvida"; })
+      .sort(function (a, b) { return String(b.data || "").localeCompare(String(a.data || "")); })
+      .forEach(function (x) { prio.push({ nivel: "info", titulo: String(x.descricao || x.tipo || "Pendência").split(". ")[0], detalhe: [x.tipo, x.responsavel, x.data ? diaBR(x.data).slice(0, 5) : ""].filter(Boolean).join(" · "), ir: "pendencias" }); });
+
+    html += '<section class="gd-l3">';
+    html += '<article class="gd-card gd-prio"><header><h2>Prioridades</h2><small>' + (prio.length ? prio.length + (prio.length === 1 ? " pendência" : " pendências") : "nada pendente") + "</small></header>" +
+      (prio.length ? "<ol>" + prio.slice(0, 5).map(function (a) {
+        return '<li><button class="' + a.nivel + '" data-ir="' + a.ir + '"><i></i><span><b>' + esc(a.titulo) + "</b><small>" + esc(a.detalhe) + '</small></span><em aria-hidden="true">→</em></button></li>';
+      }).join("") + "</ol>" + (prio.length > 5 ? '<button class="gd-mais" data-ir="pendencias">+ ' + (prio.length - 5) + " outras</button>" : "") : '<p class="gd-vazio">Nada exige a sua decisão agora.</p>') + "</article>";
+    html += '<article class="gd-card gd-prazos"><header><h2>Prazos do mês</h2><small>' + esc(nomeMes(comp)) + "</small></header><ol>" +
+      prazos.slice(0, 8).map(function (pz) {
+        var d = H.diasEntre(hoje, pz.data);
+        var cls = pz.feito ? "passou" : d < 0 ? "atrasado" : pz === proximo ? "proximo" : "";
+        return '<li class="' + cls + '"><i></i><span><b>' + esc(pz.nome) + "</b><small>" + diaBR(pz.data).slice(0, 5) + " · " + esc(pz.detalhe) + "</small></span><em>" +
+          (pz.feito ? "ok" : d < 0 ? "atrasado" : d === 0 ? "hoje" : d === 1 ? "amanhã" : "em " + d + " dias") + "</em></li>";
+      }).join("") + "</ol></article>";
+    var grupos = {};
+    fat.forEach(function (x) { var k = x.empresa ? (x.empresa.nomeFantasia || x.empresa.razaoSocial) : "Sem empresa definida"; grupos[k] = grupos[k] || { nome: k, valor: 0, n: 0 }; grupos[k].valor += x.valor; grupos[k].n++; });
+    var rank = Object.keys(grupos).map(function (k) { return grupos[k]; }).sort(function (a, b) { return b.valor - a.valor; });
+    if (rank.length) {
+      var max = rank[0].valor || 1;
+      html += '<article class="gd-card gd-rank"><header><h2>Por empresa</h2><small>' + esc(nomeMes(fatComp)) + "</small></header><ol>" +
+        rank.slice(0, 6).map(function (d) {
+          return '<li><span><b>' + esc(d.nome) + "</b><em>" + esc(curto(d.valor)) + '</em></span><span class="gd-trilho"><i style="width:' + Math.round(d.valor / max * 100) + '%"></i></span><small>' + d.n + (d.n === 1 ? " hospedagem" : " hospedagens") + "</small></li>";
+        }).join("") + "</ol></article>";
+    } else {
+      html += '<article class="gd-card gd-rank"><header><h2>Recebido por forma</h2><small>no período</small></header><ol>' +
+        c.formas.slice(0, 6).map(function (f) {
+          return '<li><span><b>' + esc(nomeForma(f.forma)) + "</b><em>" + esc(curto(f.valor)) + '</em></span><span class="gd-trilho"><i style="width:' + Math.round(f.valor / Math.max(1, c.formas[0].valor) * 100) + '%"></i></span></li>';
+        }).join("") + "</ol></article>";
     }
+    html += "</section>";
+
+    // ---- recebido por dia e saldos (detalhe, abaixo)
+    html += U.painelHtml("Recebido por dia", c.dias.length ? "média " + brl(Math.round(c.total / c.dias.length)) + " · maior " + brl(c.dias.reduce(function (m, x) { return Math.max(m, x.valor); }, 0)) : "", c.dias.length ? colunas(c.dias) : U.vazioHtml("Sem recebimentos no período", ""));
     if (c.saldos.length) html += U.painelHtml("Hospedagens com saldo a receber", c.saldos.length + " no período", U.tabelaHtml([
       { rotulo: "Apto", conteudo: function (x) { return esc(x.h.apartamento); } },
       { rotulo: "Hóspede / reserva", conteudo: function (x) { return esc(x.h.hospede || "—") + '<div class="secundario">' + esc(x.h.codigoOrigem || x.h.codigo || "") + " · " + diaBR(x.h.checkin) + " a " + diaBR(x.saidaReal || x.h.checkoutRealizado || x.h.checkout) + "</div>"; } },
@@ -212,6 +293,19 @@
       { rotulo: "Falta", direita: true, conteudo: function (x) { return "<strong>" + brl(x.pendente) + "</strong>" + (x.situacao === "FATURAR" ? '<div class="secundario">faturar</div>' : ""); } }
     ], c.saldos.slice(0, 5), { tituloVazio: "Nenhuma hospedagem com saldo" }) +
       (c.saldos.length > 5 ? '<div class="nota-linha"><span>e mais ' + (c.saldos.length - 5) + '</span><button class="botao miudo" data-ir="hospedagem">Ver todas</button></div>' : ""));
+    html += "</div>";
+
+    setTimeout(function () {
+      if (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      U.todos(".gd [data-contar]").forEach(function (el) {
+        var alvo = Number(el.dataset.contar), t0 = performance.now();
+        (function passo(t) {
+          var k = Math.min(1, (t - t0) / 1000), v = Math.round(alvo * (1 - Math.pow(1 - k, 4)));
+          el.textContent = brl(v);
+          if (k < 1) requestAnimationFrame(passo);
+        })(t0);
+      });
+    }, 0);
     return html;
   };
 
