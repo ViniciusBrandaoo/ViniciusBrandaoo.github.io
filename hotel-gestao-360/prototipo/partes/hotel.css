@@ -20,7 +20,7 @@
 .cal-s.neg { color: var(--vermelho); font-weight: 600; }
 @media (max-width: 760px) { .cal-dia { min-height: 56px; padding: 4px; } .cal-q, .cal-s { display: none; } }
 @media print {
-  .lateral, nav, .topo, .barra-ferramentas, .cabecalho-acoes, button { display: none !important; }
+  .lateral, .topo, .barra-ferramentas, .cabecalho-acoes, .botao, .abas-tela, .acoes-linha, .filtro-periodo { display: none !important; }
   body, .conteudo, #conteudo { background: #fff !important; color: #000 !important; }
   .painel { break-inside: avoid; box-shadow: none !important; }
 }
@@ -662,3 +662,23 @@ td.zero { color: var(--tinta-fraca); opacity: .55; }
 .abas-tela button:hover { color: var(--tinta); }
 .abas-tela button:focus-visible { outline: 2px solid var(--pistache); outline-offset: 3px; border-radius: 4px; }
 .abas-tela button[aria-current] { color: var(--titulo); border-bottom-color: var(--pistache-forte); }
+
+/* Impressão / PDF: sempre nas cores do tema claro (no escuro o texto saía branco no papel branco). */
+@media print {
+  :root, :root[data-theme="dark"], :root:not([data-theme="light"]) {
+    color-scheme: light; --tinta:#171A16; --tinta-media:#5F665C; --tinta-fraca:#6E756B; --titulo:#171A16;
+    --papel:#FFFFFF; --superficie:#FFFFFF; --superficie-alt:#F4F5F1; --borda:#E6E8E1; --borda-forte:#BFC4B9;
+    --kpi-borda:#E6E8E1; --kpi-vidro-fundo:#FFFFFF; --kpi-rotulo-cor:#5F665C; --kpi-valor-cor:#171A16; --kpi-nota-cor:#6E756B;
+    --marinho:#1B1F1A; --marinho-claro:#2F6B2B; --dourado:#9CCB8F; --orbital:#2F6B2B; --orbital-luz:#9CCB8F; --orbital-fundo:#EAF4E6;
+    --sombra-1:none; --sombra-2:none; --sombra-3:none;
+  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html, body, .area-principal, .conteudo, #conteudo { background: #fff !important; color: #171A16 !important; }
+  .cabecalho { display: block !important; margin-bottom: 12px !important; }
+  .cabecalho h1 { font-size: 18pt !important; color: #171A16 !important; }
+  .cabecalho .ajuda, .cabecalho button, .dica-q { display: none !important; }
+  .painel-topo { display: flex !important; }
+  .conteudo .grade-kpi .kpi, .gd-card { border: 1px solid #E6E8E1 !important; box-shadow: none !important; transform: none !important; }
+  .conteudo .grade-kpi button.kpi::after, .gd-seta { display: none !important; }
+  .painel, .gd-card, tr { break-inside: avoid; }
+}
