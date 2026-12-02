@@ -12,7 +12,7 @@
     ["Dia a dia", "hotel", [["hospedagem", "Hospedagem do Dia"], ["caixa", "Caixa do Dia"], ["cafe", "Café da Manhã"], ["frigobar", "Frigobar"], ["governanca", "Governança"]]],
     ["Financeiro", "financeiro", [["contas", "Contas a Pagar"], ["empresas", "Empresas"], ["cartoes", "Cartões"], ["fluxo", "Fluxo de Caixa"]]],
     ["Fechamento", "fechamento", [["pendencias", "Pendências"], ["conferencia", "Conferência"], ["fechamentomes", "Fechamento do Mês"]]],
-    ["Equipe", "pessoas", [["funcionarios", "Funcionários"], ["ponto", "Ponto e Diárias"]]]
+    ["Equipe", "pessoas", [["funcionarios", "Funcionários"], ["ponto", "Ponto e Diárias"], ["pagamentoshotel", "Pagamentos da Equipe"]]]
   ];
   // Telas que viram aba dentro de outra (a primeira de cada lista é a principal).
   var FAMILIAS = [
@@ -96,4 +96,147 @@
     P.FINANCEIRO.resumo = "Contas, empresas, cartões, fluxo de caixa e fechamento.";
   }
   if (P.RH) { P.RH.modulos = ["dashboard", "funcionarios", "ponto", "pendencias"]; P.RH.resumo = "Funcionários, ponto e diárias."; }
+})();
+
+/* ============================================================================
+   Pedido da Fernanda (02/12/2026): RH com pagamentos por CLT, diárias e Ticket;
+   levantamento das despesas fixas e das contas em atraso; materiais no estoque.
+   ========================================================================== */
+(function () {
+  var brl = function (c) { return L.brl(c || 0); };
+  var esc = U.esc;
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var mesBR = function (c) { return MESES[Number(c.slice(5, 7)) - 1] + " de " + c.slice(0, 4); };
+  var mesCurto = function (c) { return MESES[Number(c.slice(5, 7)) - 1].slice(0, 3) + "/" + c.slice(2, 4); };
+  var somaMes = function (c, n) { var a = Number(c.slice(0, 4)), m = Number(c.slice(5, 7)) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + "-" + String(m + 1).padStart(2, "0"); };
+
+  // ---------------------------------------------------------- Pagamentos da Equipe
+  var mod = { grupo: "Equipe", chave: "pagamentoshotel", nome: "Pagamentos da Equipe" };
+  var iPonto = T.MODULOS.findIndex(function (m) { return m.chave === "ponto"; });
+  T.MODULOS.splice(iPonto + 1, 0, mod);
+  T.ICONES_MODULO.pagamentoshotel = "folha";
+  T.MODULOS_DELEGAVEIS.push(mod);
+  ["RH", "FINANCEIRO"].forEach(function (p) { var x = T.PERFIS[p]; if (x && x.modulos !== "*" && x.modulos.indexOf("pagamentoshotel") === -1) x.modulos.push("pagamentoshotel"); });
+
+  function tipoVinculo(v) {
+    var t = String(v || "").toLowerCase();
+    if (!t || t === "clt") return "CLT";
+    if (/diar/.test(t)) return "Diarista";
+    return v;
+  }
+  T.filtros.pagMes = T.filtros.pagMes || null;
+  T.telas.pagamentoshotel = function () {
+    var meses = {}; (L.estado.folhaMes || []).forEach(function (f) { if (f.competencia) meses[f.competencia] = true; });
+    var lista = Object.keys(meses).sort();
+    var comp = T.filtros.pagMes && meses[T.filtros.pagMes] ? T.filtros.pagMes : (lista[lista.length - 1] || L.hoje().slice(0, 7));
+    var folha = (L.estado.folhaMes || []).filter(function (f) { return f.competencia === comp; })
+      .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome)); });
+    var linhas = folha.map(function (f) {
+      var caixa = (f.pagamentosCaixa || []);
+      var diarias = caixa.filter(function (p) { return /di[aá]ria/i.test(p.tipo || ""); }).reduce(function (a, p) { return a + (p.valor || 0); }, 0);
+      var refeicoes = caixa.reduce(function (a, p) { return a + (p.valor || 0); }, 0) - diarias;
+      var sal = f.valorSalario || 0, prod = f.valorProdutividade || 0, tic = f.valorTicket || 0;
+      return { f: f, vinculo: tipoVinculo(f.vinculo), sal: sal, prod: prod, tic: tic, diarias: diarias, refeicoes: refeicoes, total: sal + prod + tic + diarias + refeicoes,
+        pago: f.situacao === "Pago" || !!f.dataPagamento };
+    });
+    var soma = function (k) { return linhas.reduce(function (a, x) { return a + x[k]; }, 0); };
+    var clt = linhas.filter(function (x) { return x.vinculo === "CLT"; });
+    T._export = { nome: "pagamentos-equipe-" + comp, cab: ["Funcionário", "Função", "Vínculo", "Salário", "Produtividade", "Ticket", "Diárias pelo caixa", "Refeições pelo caixa", "Total", "Situação"],
+      linhas: linhas.map(function (x) { return [x.f.nome, x.f.funcao || "", x.f.vinculo || "CLT", H.reaisCsv(x.sal), H.reaisCsv(x.prod), H.reaisCsv(x.tic), H.reaisCsv(x.diarias), H.reaisCsv(x.refeicoes), H.reaisCsv(x.total), x.pago ? "Pago" : "A pagar"]; }) };
+
+    var html = T.cabecalho("Pagamentos da Equipe", "Quanto cada pessoa recebe no mês: salário (CLT), produtividade, Ticket e diárias pagas pelo caixa.");
+    html += '<div class="barra-ferramentas"><span class="filtro-rotulo">Mês</span>' + U.seletorRico({ rotulo: "Mês da folha", valor: comp,
+      itens: lista.slice().reverse().map(function (m) { return { valor: m, rotulo: mesBR(m) }; }), atributos: { filtro: "pagMes" } }) + "</div>";
+    if (!linhas.length) return html + '<div class="painel">' + U.vazioHtml("Nenhuma folha lançada", "Os salários do mês aparecem aqui quando a folha for lançada.") + "</div>";
+    if (!soma("sal")) html += '<div class="painel nota-linha"><span>Os salários de ' + mesBR(comp) + ' ainda não foram lançados; por enquanto aparecem só os pagamentos feitos pelo caixa.</span></div>';
+    html += '<div class="grade-kpi">' + [
+      { rotulo: "Total da equipe", valor: brl(soma("total")), nota: linhas.length + " pessoas em " + mesBR(comp), hero: true },
+      { rotulo: "Salários (CLT)", valor: brl(clt.reduce(function (a, x) { return a + x.sal; }, 0)), nota: clt.length + " com carteira" + (linhas.length > clt.length ? " · " + (linhas.length - clt.length) + " em outra situação" : "") },
+      { rotulo: "Ticket (Alelo)", valor: brl(soma("tic")), nota: linhas.filter(function (x) { return x.tic; }).length + " pessoas" },
+      { rotulo: "Pago pelo caixa", valor: brl(soma("diarias") + soma("refeicoes")), nota: "sangrias do caixa" }
+    ].map(U.kpiHtml).join("") + "</div>";
+    html += U.painelHtml("Por pessoa", mesBR(comp), U.tabelaHtml([
+      { rotulo: "Funcionário", conteudo: function (x) { return '<div class="principal">' + esc(String(x.f.nome).replace(/\s*\(.*\)$/, "")) + '</div><div class="secundario">' + esc(x.f.funcao || "") + " · " + (x.vinculo === "CLT" ? "CLT" : '<span style="color:#B7791F">' + esc(x.vinculo) + "</span>") + "</div>"; } },
+      { rotulo: "Salário", direita: true, conteudo: function (x) { return brl(x.sal); } },
+      { rotulo: "Produtividade", direita: true, conteudo: function (x) { return brl(x.prod); } },
+      { rotulo: "Ticket", direita: true, conteudo: function (x) { return brl(x.tic); } },
+      { rotulo: "Pelo caixa", direita: true, conteudo: function (x) { return brl(x.diarias + x.refeicoes) + (x.diarias && x.refeicoes ? '<div class="secundario">diárias ' + brl(x.diarias) + "</div>" : ""); } },
+      { rotulo: "Total", direita: true, conteudo: function (x) { return "<strong>" + brl(x.total) + "</strong>"; } },
+      { rotulo: "Situação", direita: true, conteudo: function (x) { return x.pago ? '<span class="pastilha ok">Pago</span>' + (x.f.dataPagamento ? '<div class="secundario">' + L.dataBR(x.f.dataPagamento).slice(0, 5) + "</div>" : "") : '<span class="pastilha atencao">A pagar</span>'; } }
+    ], linhas) + '<div class="nota-linha"><span>Total: salários ' + brl(soma("sal")) + " · produtividade " + brl(soma("prod")) + " · Ticket " + brl(soma("tic")) + " · diárias " + brl(soma("diarias")) + " · refeições " + brl(soma("refeicoes")) + "</span></div>");
+    var obs = folha.filter(function (f) { return f.observacoes; });
+    if (obs.length) html += U.painelHtml("Observações da Direção", "", '<ul class="lista-simples" style="margin:0;padding:6px 20px 16px 36px">' +
+      obs.map(function (f) { return "<li><b>" + esc(f.nome) + ":</b> " + esc(f.observacoes) + "</li>"; }).join("") + "</ul>");
+    return html;
+  };
+
+  // ---------------------------------------------------------- Contas fixas mês a mês
+  var norm = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length > 3; }); };
+  function contaDaFixa(r, comp) {
+    var chave = norm(r.descricao);
+    return (L.estado.contas || []).filter(function (c) {
+      if (String(c.vencimento || "").slice(0, 7) !== comp || c.status === "CANCELADO") return false;
+      if (c.recorrenciaId === r.id || (r.fornecedorId && c.fornecedorId === r.fornecedorId)) return true;
+      var d = norm(c.descricao); return chave.some(function (w) { return d.indexOf(w) !== -1; });
+    })[0] || null;
+  }
+  T.situacaoFixas = function (ate, nMeses) {
+    var meses = []; for (var i = nMeses - 1; i >= 0; i--) meses.push(somaMes(ate, -i));
+    var fixas = (L.estado.contasRecorrentes || []).filter(function (r) { return r.ativa !== false; })
+      .sort(function (a, b) { return (a.dia || 0) - (b.dia || 0); });
+    var linhas = fixas.map(function (r) {
+      return { r: r, meses: meses.map(function (m) {
+        if (r.inicio && m < r.inicio.slice(0, 7)) return { m: m, st: "fora" };
+        var c = contaDaFixa(r, m);
+        if (!c) return { m: m, st: "falta" };
+        return { m: m, st: c.status === "PAGO" ? "pago" : L.statusConta(c) === "VENCIDO" ? "vencida" : "lancada", c: c };
+      }) };
+    });
+    return { meses: meses, linhas: linhas, faltam: linhas.reduce(function (a, l) { return a + l.meses.filter(function (x) { return x.st === "falta"; }).length; }, 0) };
+  }
+  var rec0 = T.telas.recorrentes;
+  T.telas.recorrentes = function () {
+    var html = rec0.apply(this, arguments);
+    var s = T.situacaoFixas(L.hoje().slice(0, 7), 4);
+    if (!s.linhas.length) return html;
+    var ROT = { pago: ["ok", "paga"], lancada: ["info", "lançada"], vencida: ["critico", "vencida"], falta: ["atencao", "falta lançar"], fora: ["neutro", ""] };
+    var painel = U.painelHtml("Despesas fixas mês a mês", s.faltam ? s.faltam + " lançamentos faltando" : "tudo lançado", U.tabelaHtml(
+      [{ rotulo: "Conta", conteudo: function (l) { return '<div class="principal">' + esc(l.r.descricao) + '</div><div class="secundario">vence dia ' + (l.r.dia || "?") + " · previsto " + brl(l.r.valorPrevisto) + "</div>"; } }]
+        .concat(s.meses.map(function (m, i) { return { rotulo: mesCurto(m), manter: true, conteudo: function (l) { var x = l.meses[i], t = ROT[x.st]; return t[1] ? '<span class="pastilha ' + t[0] + '">' + t[1] + "</span>" + (x.c ? '<div class="secundario">' + brl(x.c.valorPago || x.c.valor) + "</div>" : "") : ""; } }; })),
+      s.linhas));
+    var i = html.indexOf('<div class="painel');
+    return i === -1 ? html + painel : html.slice(0, i) + painel + html.slice(i);
+  };
+
+  // ---------------------------------------------------------- Contas em atraso (todos os meses)
+  var contas0 = T.telas.contas;
+  T.telas.contas = function () {
+    var html = contas0.apply(this, arguments);
+    var hoje = L.hoje();
+    var atr = (L.estado.contas || []).filter(function (c) { return c.status !== "PAGO" && c.status !== "CANCELADO" && c.vencimento && c.vencimento < hoje; })
+      .sort(function (a, b) { return a.vencimento.localeCompare(b.vencimento); });
+    var painel = atr.length ? U.painelHtml("Em atraso", atr.length + (atr.length === 1 ? " conta" : " contas") + " · " + brl(atr.reduce(function (a, c) { return a + c.valor; }, 0)), U.tabelaHtml([
+      { rotulo: "Conta", conteudo: function (c) { var f = c.fornecedorId ? L.buscarPorId("fornecedores", c.fornecedorId) : null; return '<div class="principal">' + esc(c.descricao) + '</div><div class="secundario">' + esc(f ? (f.nomeFantasia || f.razaoSocial) : c.categoria || "") + "</div>"; } },
+      { rotulo: "Venceu em", conteudo: function (c) { var d = H.diasEntre(c.vencimento, hoje); return L.dataBR(c.vencimento) + '<div class="secundario">há ' + d + (d === 1 ? " dia" : " dias") + "</div>"; } },
+      { rotulo: "Valor", direita: true, conteudo: function (c) { return "<strong>" + brl(c.valor) + "</strong>"; } }
+    ], atr)) : U.painelHtml("Em atraso", "nenhuma conta lançada está vencida", "");
+    var i = html.indexOf('<div class="painel');
+    return i === -1 ? html + painel : html.slice(0, i) + painel + html.slice(i);
+  };
+
+  // ---------------------------------------------------------- Materiais de limpeza e manutenção
+  var MATERIAIS = [["Lâmpada", "Manutenção"], ["Pilha", "Manutenção"], ["Detergente", "Limpeza"], ["Desinfetante", "Limpeza"], ["Água sanitária", "Limpeza"],
+    ["Papel higiênico", "Limpeza"], ["Sabonete", "Limpeza"], ["Saco de lixo", "Limpeza"]];
+  T.acoes["hotel-materiais-padrao"] = function () {
+    var n = 0;
+    MATERIAIS.forEach(function (m) { if (!L.estado.enxovalItens.some(function (i) { return i.nome === m[0]; })) { L.criar("enxovalItens", { nome: m[0], minimo: 0, categoria: m[1] }); n++; } });
+    T.renderizar(); U.avisar(n ? n + " materiais criados. Ajuste o mínimo de cada um em Editar." : "Os materiais já estavam cadastrados.");
+  };
+  var gov0 = T.telas.governanca;
+  T.telas.governanca = function () {
+    var html = gov0.apply(this, arguments).replace(">Movimentar enxoval<", ">Movimentar estoque<");
+    var tem = L.estado.enxovalItens.some(function (i) { return i.categoria === "Limpeza" || i.categoria === "Manutenção"; });
+    if (!tem && T.podeEditar()) html = html.replace('<div class="painel', '<div class="painel nota-linha"><span>Materiais de limpeza e manutenção (lâmpadas, detergente, papel higiênico...) também podem ser controlados aqui.</span><button class="botao miudo" data-acao="hotel-materiais-padrao">Cadastrar materiais</button></div><div class="painel');
+    return html;
+  };
 })();

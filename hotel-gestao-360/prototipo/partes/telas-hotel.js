@@ -124,7 +124,7 @@
       { id: "apartamento", rotulo: "Apartamento / referência" }, { id: "justificativa", rotulo: "Justificativa", tipo: "textarea", obrigatorio: true }] },
     enxovalItens: { titulo: "Item de estoque", campos: [
       { id: "nome", rotulo: "Item", obrigatorio: true },
-      { id: "categoria", rotulo: "Categoria", tipo: "select", opcoes: ["Enxoval", "Cantina", "Limpeza", "Escritório", "Outros"], par: true }, { id: "minimo", rotulo: "Quantidade mínima desejada", tipo: "numero", par: true },
+      { id: "categoria", rotulo: "Categoria", tipo: "select", opcoes: ["Enxoval", "Cantina", "Limpeza", "Manutenção", "Escritório", "Outros"], par: true }, { id: "minimo", rotulo: "Quantidade mínima desejada", tipo: "numero", par: true },
       { id: "perdaMaximaMes", rotulo: "Perda máxima aceitável no mês", tipo: "numero" }] },
     frigobarProdutos: { titulo: "Produto do frigobar", campos: [
       { id: "codigo", rotulo: "Código", par: true }, { id: "nome", rotulo: "Nome", obrigatorio: true }, { id: "categoria", rotulo: "Categoria", par: true },
@@ -354,7 +354,7 @@
       { rotulo: "O que fazer", conteudo: function (a) { return a.tarefas.map(U.esc).join(" · "); } }
     ], g.apartamentos, { tituloVazio: "Nenhum apartamento para arrumar" }) +
       (Object.keys(g.reposicao).length ? '<p class="secundario" style="padding:0 20px 14px">Reposição pelo padrão de cada apartamento: ' + Object.keys(g.reposicao).map(function (k) { var i = L.buscarPorId("enxovalItens", k); return (i ? i.nome : k) + " " + g.reposicao[k]; }).join(" · ") + "</p>" : ""));
-    var CATS = ["Enxoval", "Cantina", "Limpeza", "Escritório", "Outros"];
+    var CATS = ["Enxoval", "Cantina", "Limpeza", "Manutenção", "Escritório", "Outros"];
     resumos.sort(function (a, b) { return CATS.indexOf(a.item.categoria || "Enxoval") - CATS.indexOf(b.item.categoria || "Enxoval") || String(a.item.nome).localeCompare(String(b.item.nome)); });
     if (itens.length) html += U.painelHtml("Estoque por item", "mês até " + L.dataBR(d), U.tabelaHtml([
       { rotulo: "Item", conteudo: function (x) { return '<div class="principal">' + U.esc(x.item.nome) + '</div><div class="secundario">' + U.esc(x.item.categoria || "Enxoval") + " · mínimo " + (x.item.minimo || 0) + "</div>"; } },
