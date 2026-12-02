@@ -1092,15 +1092,43 @@ T.telas.contas = function () {
   if (L.USA_BACKEND && !T._contasCarregadas) carregarContasDaApi();
 
   var filtro = T.filtros.contaStatus || "";
+  var mes = T.filtros.contaMes === undefined ? L.hoje().slice(0, 7) : T.filtros.contaMes;
+  var lev = T.levantamentoContas(mes);
   var lista = L.estado.contas.filter(function (c) {
-    return !filtro || L.statusConta(c) === filtro;
-  }).sort(function (a, b) { return a.vencimento.localeCompare(b.vencimento); });
+    return (mes === "todos" || String(c.vencimento || "").slice(0, 7) === mes) && (!filtro || L.statusConta(c) === filtro);
+  }).sort(function (a, b) { return String(a.vencimento).localeCompare(String(b.vencimento)); });
 
   var html = T.cabecalho("Contas a Pagar",
-    "O status vira vencido sozinho quando a data passa.",
+    "Levantamento do mês, o que falta lançar e o que espera liberação. O status vira vencido sozinho quando a data passa.",
+    (mes !== "todos" && lev.contas.length ? '<button class="botao" data-acao="contas-levantamento-pdf">Levantamento do mês (PDF)</button> ' : "") +
     (T.podeEditar() && T.enviarPdf ? '<button class="botao" data-acao="pdf-conta">Enviar boleto ou nota (PDF)</button> ' : "") + T.botaoNovo("nova-conta", "Lançar conta"));
 
-  var barra = '<div class="barra-ferramentas"><span class="filtro-rotulo">Status</span>' +
+  if (mes !== "todos") {
+    html += '<div class="grade-kpi">' + [
+      { rotulo: "Total do mês", valor: L.brl(lev.total), nota: lev.contas.length + " conta(s) com vencimento em " + T.nomeMes(mes), hero: true },
+      { rotulo: "Pago", valor: L.brl(lev.pago), nota: lev.pagas.length + " conta(s) paga(s)" },
+      { rotulo: "Falta pagar", valor: L.brl(lev.aPagar), nota: lev.abertas.length + " em aberto" + (lev.vencidas.length ? " · " + lev.vencidas.length + " vencida(s)" : ""), tom: lev.vencidas.length ? "critico" : "" },
+      { rotulo: "Esperando liberação", valor: String(lev.aguardando.length), nota: lev.aguardando.length ? L.brl(lev.aguardando.reduce(function (a, c) { return a + c.valor; }, 0)) + " para a Direção aprovar" : "nada esperando", tom: lev.aguardando.length ? "atencao" : "" }
+    ].map(U.kpiHtml).join("") + "</div>";
+    if (lev.faltando.length) {
+      html += U.painelHtml("Falta lançar neste mês", lev.faltando.length + " conta(s) fixa(s) sem lançamento", U.tabelaHtml([
+        { rotulo: "Conta", conteudo: function (r) { return '<div class="principal">' + U.esc(r.descricao) + '</div><div class="secundario">' + ((r.tipoConta || "FIXA") === "VARIAVEL" ? "variável" : "fixa") + (r.dia ? " · vence todo dia " + r.dia : "") + "</div>"; } },
+        { rotulo: "Previsto", direita: true, conteudo: function (r) { return r.valorPrevisto > 1 ? L.brl(r.valorPrevisto) : "—"; } },
+        { rotulo: "", direita: true, conteudo: function () { return T.podeEditar() ? '<button class="botao miudo" data-acao="nova-conta">Lançar</button>' : ""; } }
+      ], lev.faltando));
+    }
+  }
+
+  var meses = {};
+  L.estado.contas.forEach(function (c) { if (c.vencimento) meses[String(c.vencimento).slice(0, 7)] = true; });
+  meses[L.hoje().slice(0, 7)] = true;
+  var barra = '<div class="barra-ferramentas"><span class="filtro-rotulo">Mês</span>' +
+    U.seletorRico({
+      rotulo: "Mês do vencimento", valor: mes,
+      itens: Object.keys(meses).sort().reverse().map(function (m) { return { valor: m, rotulo: T.nomeMes(m) }; }).concat([{ valor: "todos", rotulo: "Todos os meses" }]),
+      atributos: { filtro: "contaMes" }
+    }) +
+    '<span class="filtro-rotulo">Status</span>' +
     U.seletorRico({
       rotulo: "Filtrar contas por situação", valor: filtro,
       itens: [{ valor: "", rotulo: "Todos" }].concat(
@@ -1133,13 +1161,98 @@ T.telas.contas = function () {
       return acoes; } }
   ], lista, {
     buscaLocal: "Descrição, fornecedor ou valor",
-    tituloVazio: filtro ? "Nenhuma conta neste status" : "Nenhuma conta lançada",
-    textoVazio: filtro ? "Troque o filtro para ver as demais."
+    tituloVazio: filtro ? "Nenhuma conta neste status" : (mes !== "todos" ? "Nenhuma conta com vencimento neste mês" : "Nenhuma conta lançada"),
+    textoVazio: filtro || mes !== "todos" ? "Troque o filtro para ver as demais."
       : "",
     acaoVazio: filtro ? null : { acao: "nova-conta", rotulo: "Lançar a primeira" }
   }) + "</div>";
 
   return html;
+};
+
+var NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+T.nomeMes = function (comp) {
+  if (!comp || comp === "todos") return "todos os meses";
+  return NOMES_MES[Number(comp.slice(5, 7)) - 1] + " de " + comp.slice(0, 4);
+};
+
+/**
+ * Levantamento das contas de um mês (pelo vencimento): o que já foi pago, o
+ * que falta pagar, o que espera a Direção liberar e as contas fixas que ainda
+ * não foram lançadas (recorrência ativa sem conta no mês).
+ */
+T.levantamentoContas = function (comp) {
+  var contas = L.estado.contas.filter(function (c) { return String(c.vencimento || "").slice(0, 7) === comp && c.status !== "CANCELADO"; })
+    .sort(function (a, b) { return String(a.vencimento).localeCompare(String(b.vencimento)); });
+  var pagas = contas.filter(function (c) { return c.status === "PAGO"; });
+  var abertas = contas.filter(function (c) { return c.status !== "PAGO"; });
+  var vencidas = abertas.filter(function (c) { return L.statusConta(c) === "VENCIDO"; });
+  var aguardando = abertas.filter(function (c) { return c.status === "AGUARDANDO_APROVACAO" || c.status === "RASCUNHO"; });
+  var soma = function (l) { return l.reduce(function (a, c) { return a + (c.status === "PAGO" && c.valorPago ? c.valorPago : c.valor); }, 0); };
+  var norm = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length > 3; }); };
+  var faltando = (L.estado.contasRecorrentes || []).filter(function (r) {
+    if (r.ativa === false) return false;
+    if (r.inicio && comp < r.inicio.slice(0, 7)) return false;
+    if (r.fim && comp > r.fim.slice(0, 7)) return false;
+    if (r.periodicidade === "ANUAL" && Number(comp.slice(5, 7)) !== (r.mes || 1)) return false;
+    var chave = norm(r.descricao);
+    return !contas.some(function (c) {
+      if (c.recorrenciaId === r.id) return true;
+      if (r.fornecedorId && c.fornecedorId === r.fornecedorId) return true;
+      var d = norm(c.descricao);
+      return chave.length && chave.some(function (w) { return d.indexOf(w) !== -1; });
+    });
+  });
+  var porCategoria = {};
+  contas.forEach(function (c) { var k = c.categoria || "Sem categoria"; porCategoria[k] = (porCategoria[k] || 0) + c.valor; });
+  return { comp: comp, contas: contas, pagas: pagas, abertas: abertas, vencidas: vencidas, aguardando: aguardando, faltando: faltando,
+    total: soma(contas), pago: soma(pagas), aPagar: soma(abertas), porCategoria: porCategoria };
+};
+
+T.levantamentoContasHtml = function (comp) {
+  var lev = T.levantamentoContas(comp), esc = U.esc, real = L.brl;
+  var forn = function (c) { var f = c.fornecedorId ? L.buscarPorId("fornecedores", c.fornecedorId) : null; return f ? (f.nomeFantasia || f.razaoSocial) : ""; };
+  var tabela = function (titulo, lista, comData) {
+    if (!lista.length) return "";
+    return "<h2>" + esc(titulo) + ' <span class="cont">' + lista.length + " · " + real(lista.reduce(function (a, c) { return a + c.valor; }, 0)) + "</span></h2>" +
+      '<table><thead><tr><th>Vencimento</th><th>Conta</th><th>Fornecedor</th><th>Categoria</th>' + (comData ? "<th>Pago em</th>" : "<th>Situação</th>") + '<th class="d">Valor</th></tr></thead><tbody>' +
+      lista.map(function (c) {
+        var st = (T.ROTULO_STATUS[L.statusConta(c)] || ["", c.status])[1];
+        return "<tr><td>" + L.dataBR(c.vencimento) + "</td><td>" + esc(c.descricao) + "</td><td>" + esc(forn(c)) + "</td><td>" + esc(c.categoria || "") + "</td><td>" +
+          (comData ? (c.dataPagamento ? L.dataBR(c.dataPagamento) : "") : esc(st)) + '</td><td class="d">' + real(c.status === "PAGO" && c.valorPago ? c.valorPago : c.valor) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  };
+  var cats = Object.keys(lev.porCategoria).sort(function (a, b) { return lev.porCategoria[b] - lev.porCategoria[a]; });
+  var naoAguardando = lev.abertas.filter(function (c) { return lev.aguardando.indexOf(c) === -1; });
+  var css = "@page{size:A4;margin:16mm 14mm}*{box-sizing:border-box}body{font:9.5pt/1.5 Manrope,'Segoe UI',Arial,sans-serif;color:#171A16;margin:0}" +
+    ".pg{max-width:780px;margin:0 auto;padding:18px 0}header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #9CCB8F;padding-bottom:10px;margin-bottom:16px}" +
+    "header img{height:40px;display:block}[hidden]{display:none!important}.marca-txt{font-size:14pt;font-weight:800;color:#2F6B2B}.doc{text-align:right;color:#5F665C;font-size:8.5pt}h1{font-size:16pt;margin:0 0 2px;font-weight:800}.sub{color:#5F665C;margin:0 0 14px}" +
+    ".kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}.k{background:#F6F7F3;border-radius:8px;padding:8px 10px}.k span{display:block;color:#5F665C;font-size:8pt}.k b{font-size:12pt}" +
+    "h2{font-size:11pt;margin:18px 0 6px;page-break-after:avoid}.cont{color:#5F665C;font-weight:600;font-size:9pt}" +
+    "table{width:100%;border-collapse:collapse;font-size:8.8pt}th{text-align:left;color:#5F665C;font-weight:700;border-bottom:1px solid #BFC4B9;padding:5px}td{border-bottom:1px solid #E6E8E1;padding:5px;vertical-align:top}" +
+    ".d{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tr{page-break-inside:avoid}.alerta{background:#FFF7E6;border-radius:8px;padding:8px 12px;margin-top:10px}" +
+    "footer{margin-top:22px;color:#6E756B;font-size:8pt;border-top:1px solid #E6E8E1;padding-top:6px}" +
+    ".barra{position:sticky;top:0;background:#EAF4E6;padding:10px;text-align:center;font:10pt sans-serif}.barra button{margin-left:8px;font:inherit;padding:4px 12px;border-radius:6px;border:1px solid #2F6B2B;background:#2F6B2B;color:#fff;cursor:pointer}@media print{.barra{display:none}.pg{padding:0}}";
+  return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Levantamento das contas · ' + esc(T.nomeMes(comp)) + '</title><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + "</style></head><body>" +
+    '<div class="barra">Para guardar em PDF, escolha "Salvar como PDF" na impressão.<button onclick="window.print()">Imprimir ou salvar</button></div><section class="pg">' +
+    '<header><img src="' + location.origin + '/marca/logo-email.png" alt="Acácia Hotel" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><b class="marca-txt" hidden>Acácia Hotel</b><div class="doc">Levantamento das contas do mês<br>Emitido em ' + L.dataBR(L.hoje()) + "</div></header>" +
+    "<h1>Contas de " + esc(T.nomeMes(comp)) + '</h1><p class="sub">Pelo vencimento. Valores das contas lançadas no sistema.</p>' +
+    '<div class="kpis"><div class="k"><span>Total do mês</span><b>' + real(lev.total) + '</b></div><div class="k"><span>Pago</span><b>' + real(lev.pago) + '</b></div><div class="k"><span>Falta pagar</span><b>' + real(lev.aPagar) + '</b></div><div class="k"><span>Esperando liberação</span><b>' + lev.aguardando.length + "</b></div></div>" +
+    (lev.vencidas.length ? '<div class="alerta"><b>' + lev.vencidas.length + " conta(s) vencida(s)</b> somando " + real(lev.vencidas.reduce(function (a, c) { return a + c.valor; }, 0)) + ".</div>" : "") +
+    tabela("Esperando liberação da Direção", lev.aguardando, false) +
+    tabela("A pagar", naoAguardando, false) +
+    tabela("Pagas", lev.pagas, true) +
+    (lev.faltando.length ? "<h2>Falta lançar <span class=\"cont\">" + lev.faltando.length + " conta(s) fixa(s)</span></h2><table><thead><tr><th>Conta</th><th>Vence todo dia</th><th class=\"d\">Previsto</th></tr></thead><tbody>" +
+      lev.faltando.map(function (r) { return "<tr><td>" + esc(r.descricao) + "</td><td>" + (r.dia || "") + '</td><td class="d">' + (r.valorPrevisto > 1 ? real(r.valorPrevisto) : "") + "</td></tr>"; }).join("") + "</tbody></table>" : "") +
+    (cats.length ? '<h2>Por categoria</h2><table><tbody>' + cats.map(function (k) { return "<tr><td>" + esc(k) + '</td><td class="d">' + real(lev.porCategoria[k]) + "</td></tr>"; }).join("") + "</tbody></table>" : "") +
+    "<footer>Acácia Hotel · Av. Mato Grosso, 248, Centro, Canarana-MT</footer></section></body></html>";
+};
+
+T.acoes["contas-levantamento-pdf"] = function () {
+  var mes = T.filtros.contaMes === undefined ? L.hoje().slice(0, 7) : T.filtros.contaMes;
+  var w = window.open("", "_blank");
+  if (!w) { U.avisar("O navegador bloqueou a janela do relatório. Permita pop-ups para este site."); return; }
+  w.document.open(); w.document.write(T.levantamentoContasHtml(mes)); w.document.close();
 };
 
 T.acoes["pagar-conta"] = function (id) {

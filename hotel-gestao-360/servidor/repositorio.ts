@@ -1642,7 +1642,9 @@ const SELECAO_CONTA = `
          cp.competencia, to_char(cp.vencimento, 'YYYY-MM-DD') AS vencimento,
          cp.valor_centavos::int AS valor, cp.forma_pagamento AS "formaPagamento",
          cp.status, cp.numero_documento AS "numeroDocumento", cp.observacoes,
-         cp.documento_id AS "documentoId", cp.linha_digitavel AS "linhaDigitavel"
+         cp.documento_id AS "documentoId", cp.linha_digitavel AS "linhaDigitavel",
+         (SELECT to_char(max(p.data_pagamento), 'YYYY-MM-DD') FROM pagamentos p WHERE p.conta_id = cp.id) AS "dataPagamento",
+         (SELECT sum(p.valor_centavos)::int FROM pagamentos p WHERE p.conta_id = cp.id) AS "valorPago"
     FROM contas_pagar cp
     LEFT JOIN categorias_financeiras cat ON cat.id = cp.categoria_id
 `;

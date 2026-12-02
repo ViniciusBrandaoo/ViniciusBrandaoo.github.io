@@ -735,19 +735,86 @@ H.baixarBoleto = function (boletoId, pagamento) {
 // ---------------------------------------------------------------- empresas
 
 /** Hospedagens da empresa no mês (pela data de saída) e o saldo a faturar. */
+/**
+ * Empresa conveniada de uma hospedagem, nesta ordem:
+ *  1. a empresa escolhida no sistema (Faturamento de Empresas ou correção da Direção);
+ *  2. o "Checkout de empresa" lançado pela recepção (mesmo apto, saída no mesmo dia ou no seguinte);
+ *  3. o nome, a fantasia ou o CNPJ que veio no campo Empresa do DataHotel.
+ */
+H.empresaDaHospedagem = function (h) {
+  if (!h) return null;
+  if (h.empresaId) { var e0 = L.buscarPorId("empresas", h.empresaId); if (e0) return e0; }
+  var saida = h.checkoutRealizado || h.checkout;
+  var c = (L.estado.comprovantes || []).find(function (x) {
+    if (x.forma !== "FATURADO" || !x.empresaId || String(x.apto || "") !== String(h.apartamento || "")) return false;
+    var d = H.diasEntre(saida, x.data);
+    return d >= 0 && d <= 1;
+  });
+  if (c) { var e1 = L.buscarPorId("empresas", c.empresaId); if (e1) return e1; }
+  if (h.empresa) {
+    var t = String(h.empresa).toLowerCase().trim();
+    return L.estado.empresas.find(function (e) {
+      return [e.razaoSocial, e.nomeFantasia, e.cnpj].filter(Boolean).some(function (k) { return String(k).toLowerCase().trim() === t; });
+    }) || null;
+  }
+  return null;
+};
+
+/**
+ * Hospedagens faturadas para empresas no mês: o que o DataHotel lançou como
+ * "Faturar empresa" (recebimento FATURADO), pela data do lançamento.
+ * Cada item traz a hospedagem, a empresa (quando já se sabe) e o valor faturado.
+ */
+H.faturadasDoMes = function (competencia) {
+  var porReserva = {};
+  (L.estado.recebimentos || []).forEach(function (r) {
+    if (r.forma !== "FATURADO" || r.status === "CANCELADO" || r.status === "ESTORNADO" || !H.noMes(r.data, competencia)) return;
+    var k = r.reserva || ("apto " + (r.apartamento || "?") + " " + r.data);
+    var it = porReserva[k] || (porReserva[k] = { chave: k, reserva: r.reserva || "", valor: 0, data: r.data, lancamentos: [], apartamento: r.apartamento || "" });
+    it.valor += r.valorBruto || 0;
+    it.lancamentos.push(r);
+    if (r.data > it.data) it.data = r.data;
+  });
+  var itens = Object.keys(porReserva).map(function (k) {
+    var it = porReserva[k];
+    var h = it.reserva ? L.estado.hospedagens.find(function (x) { return x.codigoOrigem === it.reserva || x.codigo === it.reserva; }) : null;
+    it.hospedagem = h || null;
+    it.hospede = h ? h.hospede : (it.lancamentos[0].pagador || "");
+    it.apartamento = h ? h.apartamento : it.apartamento;
+    it.checkin = h ? h.checkin : "";
+    it.checkout = h ? (H.saidaReal(h) || h.checkoutRealizado || h.checkout) : it.data;
+    it.diarias = h ? H.diariasDe(h) : 0;
+    it.empresa = H.empresaDaHospedagem(h);
+    it.fonte = "Faturar empresa (DataHotel)";
+    return it;
+  });
+  // Hospedagens de empresa sem o lançamento "Faturar empresa": o que ficou em aberto na saída.
+  var cobertas = {};
+  itens.forEach(function (it) { if (it.hospedagem) cobertas[it.hospedagem.id] = true; });
+  L.estado.hospedagens.forEach(function (h) {
+    if (cobertas[h.id] || h.status === "CANCELADA") return;
+    var saida = H.saidaReal(h) || h.checkoutRealizado || h.checkout;
+    if (!H.noMes(saida, competencia)) return;
+    var e = H.empresaDaHospedagem(h);
+    if (!e) return;
+    var v = H.valoresHospedagem(h);
+    if (v.pendente <= 0) return;
+    itens.push({ chave: h.id, reserva: h.codigoOrigem || h.codigo || "", valor: v.pendente, data: saida, lancamentos: [], hospedagem: h,
+      hospede: h.hospede, apartamento: h.apartamento, checkin: h.checkin, checkout: saida, diarias: v.diarias, empresa: e, fonte: "Saldo em aberto na saída" });
+  });
+  return itens.sort(function (a, b) { return a.data.localeCompare(b.data) || String(a.apartamento).localeCompare(String(b.apartamento)); });
+};
+
+/** Consolida o faturado do mês por empresa: o que cobrar, o que já tem nota e o saldo. */
 H.consolidarEmpresa = function (empresaId, competencia) {
   var e = L.buscarPorId("empresas", empresaId);
   if (!e) return null;
-  var chaves = [e.id, e.razaoSocial, e.nomeFantasia, e.cnpj].filter(Boolean).map(function (s) { return String(s).toLowerCase(); });
-  var hs = L.estado.hospedagens.filter(function (h) {
-    return h.empresa && chaves.indexOf(String(h.empresa).toLowerCase()) !== -1 && H.noMes(h.checkoutRealizado || h.checkout, competencia);
-  }).map(function (h) { return Object.assign({ hospedagem: h }, H.valoresHospedagem(h)); });
-  var total = hs.reduce(function (a, x) { return a + x.total; }, 0);
-  var jaPago = hs.reduce(function (a, x) { return a + x.pago; }, 0);
+  var itens = H.faturadasDoMes(competencia).filter(function (x) { return x.empresa && x.empresa.id === empresaId; });
+  var total = itens.reduce(function (a, x) { return a + x.valor; }, 0);
   var notas = L.estado.notasFiscais.filter(function (n) { return n.empresaId === empresaId && n.competencia === competencia && n.status !== "CANCELADA"; });
   var jaFaturado = notas.reduce(function (a, n) { return a + n.valor; }, 0);
-  return { empresa: e, competencia: competencia, hospedagens: hs, total: total, jaPagoNaHospedagem: jaPago,
-    jaFaturado: jaFaturado, saldoAFaturar: Math.max(0, total - jaPago - jaFaturado), notas: notas };
+  return { empresa: e, competencia: competencia, itens: itens, hospedagens: itens, total: total, jaPagoNaHospedagem: 0,
+    jaFaturado: jaFaturado, saldoAFaturar: Math.max(0, total - jaFaturado), notas: notas };
 };
 
 // ---------------------------------------------------------------- contas recorrentes
@@ -911,6 +978,8 @@ H.pendenciasDoMes = function (competencia, hoje) {
   L.estado.boletos.filter(function (b) { return H.statusBoleto(b, hoje) === "VENCIDO"; }).forEach(function (b) {
     p.push({ tipo: "boleto", texto: (b.documento || "Título") + " vencido" + (function () { var e = b.empresaNome || ((L.buscarPorId("empresas", b.empresaId) || {}).razaoSocial) || ""; return e ? " · " + e : ""; })() + (b.vencimento ? " · venceu em " + b.vencimento.split("-").reverse().join("/") : " · sem data de vencimento") + "." });
   });
+  var semEmpresa = H.faturadasDoMes(competencia).filter(function (x) { return !x.empresa; });
+  if (semEmpresa.length) p.push({ tipo: "empresa", texto: semEmpresa.length + " hospedagem(ns) faturada(s) sem empresa definida (" + L.brl(semEmpresa.reduce(function (a, x) { return a + x.valor; }, 0)) + ")." });
   return p;
 };
 

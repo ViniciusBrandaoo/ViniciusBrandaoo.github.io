@@ -925,57 +925,165 @@
 
   T.telas.empresas = function () {
     var comp = compSel();
-    var cons = L.estado.empresas.map(function (e) { return H.consolidarEmpresa(e.id, comp); });
-    var sel = T.filtros.empresaSel ? H.consolidarEmpresa(T.filtros.empresaSel, comp) : null;
-    exportavel("faturamento-empresas-" + comp, ["Empresa", "CNPJ", "Hospedagens", "Total", "Pago na hospedagem", "Já faturado (NF)", "Saldo a faturar"],
-      cons.map(function (c) { return [c.empresa.razaoSocial, c.empresa.cnpj, c.hospedagens.length, H.reaisCsv(c.total), H.reaisCsv(c.jaPagoNaHospedagem), H.reaisCsv(c.jaFaturado), H.reaisCsv(c.saldoAFaturar)]; }));
-    var html = T.cabecalho("Faturamento de Empresas", "Consolida as hospedagens do mês pela empresa informada no DataHotel (nome, fantasia ou CNPJ).", botaoNovo("empresas", "Nova empresa"));
-    html += barraData(true);
-    var comMov = cons.filter(function (c) { return c.hospedagens.length || c.total || c.jaFaturado; });
-    if (sel) {
-      var ee = sel.empresa, regra = function (r, v) { return v ? "<p><strong>" + r + ":</strong> " + U.esc(v).split("\n").join("<br>") + "</p>" : ""; };
-      html += U.painelHtml("Regras do convênio · " + (ee.nomeFantasia || ee.razaoSocial), ee.pendenciaCadastro && ee.pendenciaCadastro !== "Completo" ? ee.pendenciaCadastro : "cadastro completo",
-        '<div style="padding:4px 20px 14px">' + regra("Tabela", ee.tabelaDiarias) + regra("Reserva", ee.regraReserva) + regra("Voucher", ee.regraVoucher) + regra("Consumo e lavanderia", ee.regraConsumo) +
-        regra("Faturamento", ee.regraFaturamento) + regra("Contato", ee.responsavel) + regra("Telefones", ee.telefones) + regra("E-mails", ee.emails) + '<button class="botao miudo" data-acao="hotel-empresa-ver" data-id="">Fechar</button></div>');
-      if (sel.hospedagens.length) html += U.painelHtml("Demonstrativo · " + (sel.empresa.nomeFantasia || sel.empresa.razaoSocial), comp, U.tabelaHtml([
-        { rotulo: "Hóspede", conteudo: function (x) { return U.esc(x.hospedagem.hospede || ""); } },
-        { rotulo: "Apto", conteudo: function (x) { return U.esc(x.hospedagem.apartamento); } },
-        { rotulo: "Período", conteudo: function (x) { return L.dataBR(x.hospedagem.checkin) + " → " + L.dataBR(x.hospedagem.checkoutRealizado || x.hospedagem.checkout); } },
-        { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.diarias; } },
-        { rotulo: "Hospedagem", direita: true, conteudo: function (x) { return brl(x.valorHospedagem); } },
-        { rotulo: "Consumos", direita: true, conteudo: function (x) { return brl(x.hospedagem.consumos || 0); } },
-        { rotulo: "Descontos", direita: true, conteudo: function (x) { return brl(x.hospedagem.descontos || 0); } },
-        { rotulo: "Total", direita: true, conteudo: function (x) { return brl(x.total); } }
-      ], sel.hospedagens, { tituloVazio: "Sem hospedagem desta empresa no mês" }) +
-        '<p style="padding:0 20px 16px">Total ' + brl(sel.total) + " · já pago " + brl(sel.jaPagoNaHospedagem) + " · notas " + brl(sel.jaFaturado) + " · <strong>saldo a faturar " + brl(sel.saldoAFaturar) + "</strong>. Próximos passos: emitir a NF no emissor fiscal, registrar em Boletos e Notas, lançar o boleto e cobrar.</p>");
-      T._export = { nome: "demonstrativo-" + comp, cab: ["Hóspede", "Apto", "Check-in", "Check-out", "Diárias", "Hospedagem", "Consumos", "Descontos", "Total"],
-        linhas: sel.hospedagens.map(function (x) { var h = x.hospedagem; return [h.hospede, h.apartamento, h.checkin, h.checkoutRealizado || h.checkout, x.diarias, H.reaisCsv(x.valorHospedagem), H.reaisCsv(h.consumos), H.reaisCsv(h.descontos), H.reaisCsv(x.total)]; }) };
-    }
+    var itens = H.faturadasDoMes(comp);
+    var semEmpresa = itens.filter(function (x) { return !x.empresa; });
+    var porEmpresa = {};
+    itens.forEach(function (x) { if (x.empresa) (porEmpresa[x.empresa.id] = porEmpresa[x.empresa.id] || []).push(x); });
+    var cons = Object.keys(porEmpresa).map(function (id) { return H.consolidarEmpresa(id, comp); })
+      .sort(function (a, b) { return b.total - a.total; });
+    var total = itens.reduce(function (a, x) { return a + x.valor; }, 0);
+    var totalSem = semEmpresa.reduce(function (a, x) { return a + x.valor; }, 0);
     var aReceber = L.estado.boletos.filter(function (b) { var st = H.statusBoleto(b, L.hoje()); return st !== "PAGO" && st !== "CANCELADO"; });
-    html += U.painelHtml("A receber das empresas", aReceber.length + " título(s) · " + brl(aReceber.reduce(function (a, b) { return a + H.saldoBoleto(b); }, 0)), U.tabelaHtml([
-      { rotulo: "Empresa", conteudo: function (b) { var e = L.buscarPorId("empresas", b.empresaId); return '<div class="principal">' + U.esc(e ? (e.nomeFantasia || e.razaoSocial) : "—") + '</div><div class="secundario">' + (b.notaFiscal ? "NF " + U.esc(b.notaFiscal) + " · " : "") + U.esc(b.formaCobranca || "") + "</div>"; } },
+    var totalReceber = aReceber.reduce(function (a, b) { return a + H.saldoBoleto(b); }, 0);
+    var nomeE = function (e) { return e ? (e.nomeFantasia || e.razaoSocial) : ""; };
+    exportavel("empresas-faturadas-" + comp, ["Empresa", "CNPJ", "Hóspede", "Apto", "Reserva", "Entrada", "Saída", "Diárias", "Valor faturado", "Origem do valor"],
+      itens.map(function (x) { return [x.empresa ? x.empresa.razaoSocial : "(sem empresa definida)", x.empresa ? x.empresa.cnpj || "" : "", x.hospede, x.apartamento, x.reserva, x.checkin, x.checkout, x.diarias, H.reaisCsv(x.valor), x.fonte]; }));
+
+    var html = T.cabecalho("Faturamento de Empresas", "O que foi lançado como Faturar empresa no DataHotel, separado por empresa. Daqui sai o relatório mensal das empresas faturadas.",
+      (itens.length ? '<button class="botao" data-acao="fat-empresas-pdf">Relatório do mês (PDF)</button> ' : "") + botaoNovo("empresas", "Nova empresa"));
+    html += barraData(true);
+    html += kpis([
+      { rotulo: "Faturado no mês", valor: brl(total), nota: itens.length + " hospedagem(ns) para cobrar", hero: true },
+      { rotulo: "Empresas", valor: String(cons.length), nota: cons.length ? "com hospedagem faturada" : "nenhuma definida ainda" },
+      { rotulo: "Sem empresa definida", valor: String(semEmpresa.length), nota: semEmpresa.length ? brl(totalSem) + " para identificar" : "tudo identificado", tom: semEmpresa.length ? "atencao" : "" },
+      { rotulo: "A receber das empresas", valor: brl(totalReceber), nota: aReceber.length + " título(s) em aberto" }
+    ]);
+
+    if (semEmpresa.length) {
+      var opcoes = L.estado.empresas.slice().sort(function (a, b) { return nomeE(a).localeCompare(nomeE(b)); })
+        .map(function (e) { return '<option value="' + e.id + '">' + U.esc(nomeE(e)) + "</option>"; }).join("");
+      html += U.painelHtml("Defina a empresa destas hospedagens", "O DataHotel não informa a empresa na reserva. Escolha uma vez e o sistema guarda.", U.tabelaHtml([
+        { rotulo: "Saída", conteudo: function (x) { return L.dataBR(x.data).slice(0, 5); } },
+        { rotulo: "Hóspede", conteudo: function (x) { return '<div class="principal">' + U.esc(x.hospede || "Hóspede sem nome") + '</div><div class="secundario">Apto ' + U.esc(x.apartamento || "?") + (x.reserva ? " · reserva " + U.esc(x.reserva) : "") + "</div>"; } },
+        { rotulo: "Valor", direita: true, conteudo: function (x) { return "<strong>" + brl(x.valor) + "</strong>"; } },
+        { rotulo: "Empresa", conteudo: function (x) {
+          if (!x.hospedagem) return '<span class="secundario">Reserva não encontrada nas hospedagens importadas</span>';
+          if (!T.podeEditar()) return '<span class="secundario">Aguardando a Direção</span>';
+          return '<select class="fat-empresa" data-hosp="' + x.hospedagem.id + '"><option value="">Escolher empresa…</option>' + opcoes + "</select>"; } }
+      ], semEmpresa));
+    }
+
+    if (T.filtros.empresaSel) {
+      var ee = L.buscarPorId("empresas", T.filtros.empresaSel);
+      if (ee) {
+        var regra = function (r, v) { return v ? "<p><strong>" + r + ":</strong> " + U.esc(v).split("\n").join("<br>") + "</p>" : ""; };
+        var corpoRegras = regra("Tabela", ee.tabelaDiarias) + regra("Reserva", ee.regraReserva) + regra("Voucher", ee.regraVoucher) + regra("Consumo e lavanderia", ee.regraConsumo) +
+          regra("Faturamento", ee.regraFaturamento) + regra("Contato", ee.responsavel) + regra("Telefones", ee.telefones || ee.telefone) + regra("E-mails", ee.emails || ee.emailFinanceiro);
+        html += U.painelHtml("Regras do convênio · " + nomeE(ee), ee.pendenciaCadastro && ee.pendenciaCadastro !== "Completo" ? ee.pendenciaCadastro : "cadastro completo",
+          '<div style="padding:4px 20px 14px">' + (corpoRegras || '<p class="secundario">Nenhuma regra registrada para esta empresa.</p>') +
+          '<button class="botao miudo" data-acao="hotel-empresa-ver" data-id="">Fechar</button></div>');
+      }
+    }
+
+    cons.forEach(function (c) {
+      var e = c.empresa;
+      html += U.painelHtml(nomeE(e), c.itens.length + " hospedagem(ns) · " + brl(c.total) + (c.jaFaturado ? " · nota " + brl(c.jaFaturado) + " · saldo " + brl(c.saldoAFaturar) : ""), U.tabelaHtml([
+        { rotulo: "Hóspede", conteudo: function (x) { return '<div class="principal">' + U.esc(x.hospede || "") + '</div><div class="secundario">' + [x.reserva ? "Reserva " + U.esc(x.reserva) : "", x.fonte !== "Faturar empresa (DataHotel)" ? U.esc(x.fonte.toLowerCase()) : ""].filter(Boolean).join(" · ") + "</div>"; } },
+        { rotulo: "Apto", conteudo: function (x) { return U.esc(x.apartamento || ""); } },
+        { rotulo: "Período", conteudo: function (x) { return x.checkin ? L.dataBR(x.checkin).slice(0, 5) + " a " + L.dataBR(x.checkout).slice(0, 5) : L.dataBR(x.data).slice(0, 5); } },
+        { rotulo: "Diárias", direita: true, conteudo: function (x) { return x.diarias || "—"; } },
+        { rotulo: "Valor", direita: true, conteudo: function (x) { return "<strong>" + brl(x.valor) + "</strong>"; } },
+        { rotulo: "", direita: true, conteudo: function (x) { return x.hospedagem && T.podeEditar() ? '<button class="botao miudo" data-acao="fat-trocar-empresa" data-id="' + x.hospedagem.id + '">Trocar empresa</button>' : ""; } }
+      ], c.itens), '<button class="botao miudo" data-acao="fat-empresa-pdf" data-id="' + e.id + '">Demonstrativo (PDF)</button> <button class="botao miudo" data-acao="hotel-empresa-ver" data-id="' + e.id + '">Regras</button>');
+    });
+    if (!itens.length) html += '<div class="painel">' + vazio("Nada faturado para empresas neste mês", "Aparece aqui quando a recepção fechar uma conta como Faturar empresa no DataHotel.") + "</div>";
+
+    html += U.painelHtml("A receber das empresas", aReceber.length + " título(s) · " + brl(totalReceber), U.tabelaHtml([
+      { rotulo: "Empresa", conteudo: function (b) { var e = L.buscarPorId("empresas", b.empresaId); return '<div class="principal">' + U.esc(e ? nomeE(e) : (b.empresaNome || "Empresa não informada")) + '</div><div class="secundario">' + [b.notaFiscal ? "NF " + U.esc(b.notaFiscal) : "", U.esc(b.formaCobranca || "")].filter(Boolean).join(" · ") + "</div>"; } },
       { rotulo: "Vencimento", conteudo: function (b) { return b.vencimento ? L.dataBR(b.vencimento) : "sem data"; } },
       { rotulo: "Previsão", conteudo: function (b) { return b.previsao ? L.dataBR(b.previsao) : "—"; } },
       { rotulo: "Valor", direita: true, conteudo: function (b) { return brl(H.saldoBoleto(b)); } },
       { rotulo: "Última cobrança", conteudo: function (b) { return '<span class="secundario">' + U.esc(b.observacoes || "") + "</span>"; } }
     ], aReceber, { tituloVazio: "Nada a receber de empresas" }));
-    html += U.painelHtml("Hospedagens de empresas no mês · " + comp, comMov.length ? comMov.length + " empresa(s)" : "", U.tabelaHtml([
-      { rotulo: "Empresa", conteudo: function (c) { return '<div class="principal">' + U.esc(c.empresa.nomeFantasia || c.empresa.razaoSocial) + '</div><div class="secundario">' + U.esc(c.empresa.cnpj || "") + "</div>"; } },
-      { rotulo: "Hospedagens", direita: true, conteudo: function (c) { return c.hospedagens.length; } },
-      { rotulo: "Total", direita: true, conteudo: function (c) { return brl(c.total); } },
-      { rotulo: "Já faturado", direita: true, conteudo: function (c) { return c.jaFaturado ? brl(c.jaFaturado) : "—"; } },
-      { rotulo: "Saldo a faturar", direita: true, conteudo: function (c) { return "<strong>" + brl(c.saldoAFaturar) + "</strong>"; } },
-      { rotulo: "", direita: true, conteudo: function (c) { return '<button class="botao miudo" data-acao="hotel-empresa-ver" data-id="' + c.empresa.id + '">Demonstrativo</button> ' + botaoEditar("empresas", c.empresa); } }
-    ], comMov, { tituloVazio: "Nenhuma hospedagem de empresa neste mês", textoVazio: "Aparece aqui quando a reserva no DataHotel tiver a empresa informada." }));
-    var todas = L.estado.empresas.slice().sort(function (a, b) { return String(a.nomeFantasia || a.razaoSocial).localeCompare(String(b.nomeFantasia || b.razaoSocial)); });
-    html += U.painelHtml("Empresas conveniadas", todas.length + " cadastradas", U.tabelaHtml([
-      { rotulo: "Empresa", conteudo: function (e) { return '<div class="principal">' + U.esc(e.nomeFantasia || e.razaoSocial) + '</div><div class="secundario">' + U.esc(e.cnpj || "sem CNPJ") + "</div>"; } },
+    var todas = L.estado.empresas.slice().sort(function (a, b) { return nomeE(a).localeCompare(nomeE(b)); });
+    html += U.painelHtml("Empresas conveniadas", todas.length + " cadastrada(s)", U.tabelaHtml([
+      { rotulo: "Empresa", conteudo: function (e) { return '<div class="principal">' + U.esc(nomeE(e)) + '</div><div class="secundario">' + U.esc(e.cnpj ? "CNPJ " + e.cnpj : "sem CNPJ") + "</div>"; } },
       { rotulo: "Contato", conteudo: function (e) { return U.esc(e.responsavel || "—") + (e.telefone ? '<div class="secundario">' + U.esc(e.telefone) + "</div>" : ""); } },
       { rotulo: "Cadastro", conteudo: function (e) { return !e.pendenciaCadastro || e.pendenciaCadastro === "Completo" ? pastilha("ok", "Completo") : pastilha("atencao", e.pendenciaCadastro); } },
       { rotulo: "", direita: true, conteudo: function (e) { return '<span class="acoes-linha"><button class="botao miudo" data-acao="hotel-empresa-ver" data-id="' + e.id + '">Regras</button> ' + botaoEditar("empresas", e) + "</span>"; } }
     ], todas, { tituloVazio: "Nenhuma empresa cadastrada" }));
     return html;
   };
+
+  /** Liga a hospedagem à empresa (fica guardado no complemento da hospedagem). */
+  function definirEmpresa(hospId, empresaId) {
+    var e = empresaId ? L.buscarPorId("empresas", empresaId) : null;
+    L.atualizar("hospedagens", hospId, { empresaId: e ? e.id : "", empresa: e ? (e.nomeFantasia || e.razaoSocial) : "" });
+    U.avisar(e ? "Hospedagem ligada a " + (e.nomeFantasia || e.razaoSocial) + "." : "Empresa retirada da hospedagem.");
+    T.renderizar();
+  }
+  T.acoes["fat-trocar-empresa"] = function (hospId) {
+    var h = L.buscarPorId("hospedagens", hospId); if (!h) return;
+    var atual = H.empresaDaHospedagem(h);
+    var opcoes = L.estado.empresas.slice().sort(function (a, b) { return String(a.nomeFantasia || a.razaoSocial).localeCompare(String(b.nomeFantasia || b.razaoSocial)); })
+      .map(function (e) { return '<option value="' + e.id + '"' + (atual && atual.id === e.id ? " selected" : "") + ">" + U.esc(e.nomeFantasia || e.razaoSocial) + "</option>"; }).join("");
+    U.abrirModal({ titulo: "Empresa da hospedagem", sub: (h.hospede || "") + " · apto " + (h.apartamento || ""),
+      corpo: '<label class="campo"><span>Empresa</span><select id="fat-emp-sel"><option value="">Sem empresa</option>' + opcoes + "</select></label>",
+      acoes: [{ rotulo: "Cancelar", aoClicar: U.fecharModal },
+        { rotulo: "Salvar", classe: "primario", aoClicar: function () { var v = U.el("fat-emp-sel").value; U.fecharModal(); definirEmpresa(hospId, v); } }] });
+  };
+
+  /** Relatório das empresas faturadas no mês: um resumo e uma página por empresa, na identidade do Acácia. */
+  function relatorioEmpresas(comp, soEmpresaId) {
+    var itens = H.faturadasDoMes(comp);
+    var grupos = {};
+    itens.forEach(function (x) { var k = x.empresa ? x.empresa.id : ""; if (soEmpresaId && k !== soEmpresaId) return; (grupos[k] = grupos[k] || []).push(x); });
+    var nomeDe = function (k) { var e = k ? L.buscarPorId("empresas", k) : null; return e ? String(e.nomeFantasia || e.razaoSocial) : ""; };
+    var chaves = Object.keys(grupos).sort(function (a, b) { if (!a) return 1; if (!b) return -1; return nomeDe(a).localeCompare(nomeDe(b)); });
+    var esc = U.esc, real = function (c) { return L.brl(c || 0); };
+    var meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    var mesNome = meses[Number(comp.slice(5, 7)) - 1] + " de " + comp.slice(0, 4);
+    var cfg = L.estado.configHotel || {};
+    var hotel = cfg.nome && cfg.nome !== "Hotel" ? cfg.nome : "Acácia Hotel";
+    var css = "@page{size:A4;margin:16mm 14mm}*{box-sizing:border-box}body{font:10pt/1.5 Manrope,'Segoe UI',Arial,sans-serif;color:#171A16;margin:0;background:#fff}" +
+      ".pg{page-break-after:always;max-width:780px;margin:0 auto;padding:18px 0}.pg:last-child{page-break-after:auto}" +
+      "header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #9CCB8F;padding-bottom:10px;margin-bottom:18px}" +
+      "header img{height:40px;display:block}[hidden]{display:none!important}.marca-txt{font-size:14pt;font-weight:800;color:#2F6B2B}.doc{text-align:right;color:#5F665C;font-size:8.5pt}" +
+      "h1{font-size:16pt;margin:0 0 2px;font-weight:800}.sub{color:#5F665C;margin:0 0 16px}" +
+      ".dados{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;background:#F6F7F3;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:9pt}.dados b{color:#5F665C;font-weight:600;margin-right:4px}" +
+      "table{width:100%;border-collapse:collapse;font-size:9pt}th{text-align:left;font-weight:700;color:#5F665C;border-bottom:1px solid #BFC4B9;padding:6px}td{border-bottom:1px solid #E6E8E1;padding:6px;vertical-align:top}" +
+      ".d{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tr{page-break-inside:avoid}tfoot td{border-bottom:0;border-top:2px solid #171A16;font-weight:800;font-size:10.5pt}" +
+      ".nota{margin-top:14px;color:#5F665C;font-size:8.5pt}.aviso{background:#FFF7E6;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:9pt}" +
+      "footer{margin-top:22px;color:#6E756B;font-size:8pt;border-top:1px solid #E6E8E1;padding-top:6px}" +
+      ".barra{position:sticky;top:0;background:#EAF4E6;padding:10px;text-align:center;font:10pt sans-serif}.barra button{margin-left:8px;font:inherit;padding:4px 12px;border-radius:6px;border:1px solid #2F6B2B;background:#2F6B2B;color:#fff;cursor:pointer}@media print{.barra{display:none}.pg{padding:0}}";
+    var topo = function (titulo) { return '<header><img src="' + location.origin + '/marca/logo-email.png" alt="' + esc(hotel) + '" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><b class="marca-txt" hidden>' + esc(hotel) + '</b><div class="doc">' + esc(titulo) + "<br>Emitido em " + L.dataBR(L.hoje()) + "</div></header>"; };
+    var rodape = "<footer>" + esc(hotel) + " · Av. Mato Grosso, 248, Centro, Canarana-MT · (66) 99919-9084 · valores conforme os lançamentos do DataHotel</footer>";
+    var paginas = chaves.map(function (k) {
+      var lista = grupos[k], e = k ? L.buscarPorId("empresas", k) : null;
+      var soma = lista.reduce(function (a, x) { return a + x.valor; }, 0);
+      var linhas = lista.map(function (x) {
+        return "<tr><td>" + esc(x.hospede || "") + "</td><td>" + esc(x.apartamento || "") + "</td><td>" + (x.checkin ? L.dataBR(x.checkin) : "") + "</td><td>" + L.dataBR(x.checkout || x.data) +
+          '</td><td class="d">' + (x.diarias || "") + "</td><td>" + esc(x.reserva || "") + '</td><td class="d">' + real(x.valor) + "</td></tr>";
+      }).join("");
+      return '<section class="pg">' + topo("Demonstrativo de hospedagens faturadas") +
+        "<h1>" + esc(e ? (e.razaoSocial || e.nomeFantasia) : "Hospedagens sem empresa definida") + '</h1><p class="sub">Hospedagens faturadas em ' + esc(mesNome) + "</p>" +
+        (e ? '<div class="dados"><div><b>CNPJ</b>' + esc(e.cnpj || "não informado") + "</div><div><b>Nome fantasia</b>" + esc(e.nomeFantasia || e.razaoSocial || "") + "</div><div><b>Contato</b>" + esc(e.responsavel || "não informado") + "</div><div><b>E-mail</b>" + esc(e.emailFinanceiro || e.emails || "não informado") + "</div></div>"
+          : '<div class="aviso">Estas hospedagens foram fechadas como Faturar empresa no DataHotel, mas a empresa ainda não foi definida no sistema.</div>') +
+        '<table><thead><tr><th>Hóspede</th><th>Apto</th><th>Entrada</th><th>Saída</th><th class="d">Diárias</th><th>Reserva</th><th class="d">Valor</th></tr></thead><tbody>' + linhas +
+        '</tbody><tfoot><tr><td colspan="6">Total a faturar</td><td class="d">' + real(soma) + "</td></tr></tfoot></table>" +
+        (e && e.regraFaturamento ? '<p class="nota"><b>Regra de faturamento:</b> ' + esc(e.regraFaturamento) + "</p>" : "") + rodape + "</section>";
+    });
+    var resumo = "";
+    if (!soEmpresaId && chaves.length > 1) {
+      resumo = '<section class="pg">' + topo("Relatório mensal de empresas faturadas") + '<h1>Empresas faturadas</h1><p class="sub">' + esc(mesNome) + "</p>" +
+        '<table><thead><tr><th>Empresa</th><th>CNPJ</th><th class="d">Hospedagens</th><th class="d">Valor</th></tr></thead><tbody>' +
+        chaves.map(function (k) { var e = k ? L.buscarPorId("empresas", k) : null, l = grupos[k]; return "<tr><td>" + esc(e ? (e.nomeFantasia || e.razaoSocial) : "Sem empresa definida") + "</td><td>" + esc(e ? e.cnpj || "" : "") + '</td><td class="d">' + l.length + '</td><td class="d">' + real(l.reduce(function (a, x) { return a + x.valor; }, 0)) + "</td></tr>"; }).join("") +
+        '</tbody><tfoot><tr><td colspan="3">Total do mês</td><td class="d">' + real(itens.reduce(function (a, x) { return a + x.valor; }, 0)) + "</td></tr></tfoot></table>" +
+        '<p class="nota">Nas páginas seguintes, o demonstrativo de cada empresa, pronto para enviar junto com a cobrança.</p>' + rodape + "</section>";
+    }
+    if (!chaves.length) resumo = '<section class="pg">' + topo("Relatório mensal de empresas faturadas") + '<h1>Empresas faturadas</h1><p class="sub">' + esc(mesNome) + '</p><p>Nada faturado para empresas neste mês.</p>' + rodape + "</section>";
+    return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Empresas faturadas · ' + esc(mesNome) + '</title><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + "</style></head><body>" +
+      '<div class="barra">Para guardar em PDF, escolha "Salvar como PDF" na impressão.<button onclick="window.print()">Imprimir ou salvar</button></div>' +
+      resumo + paginas.join("") + "</body></html>";
+  }
+  function abrirRelatorioEmpresas(soEmpresaId) {
+    var w = window.open("", "_blank");
+    if (!w) { U.avisar("O navegador bloqueou a janela do relatório. Permita pop-ups para este site."); return; }
+    w.document.open(); w.document.write(relatorioEmpresas(compSel(), soEmpresaId)); w.document.close();
+  }
+  T.acoes["fat-empresas-pdf"] = function () { abrirRelatorioEmpresas(""); };
+  T.acoes["fat-empresa-pdf"] = function (id) { abrirRelatorioEmpresas(id); };
+  H.relatorioEmpresasHtml = relatorioEmpresas;
   T.acoes["hotel-ir-tela"] = function (k) { T.ir(k); window.scrollTo(0, 0); };
   T.acoes["hotel-empresa-ver"] = function (id) { T.filtros.empresaSel = id || ""; T.renderizar(); window.scrollTo(0, 0); };
 
@@ -1160,7 +1268,8 @@
       if (cx.length) grupos.push({ t: "Caixa não fechado", n: cx.length + " dia(s)", d: dias.length > 3 ? "de " + dias[0] + " a " + dias[dias.length - 1] : dias.join(", "), ir: "caixa", rot: "Ir para o Caixa" });
       var bol = resto.filter(function (p) { return p.tipo === "boleto"; });
       if (bol.length) grupos.push({ t: "Notas de empresas vencidas", n: bol.length + " título(s)", lista: bol.map(function (p) { return p.texto; }), ir: "empresas", rot: "Ver empresas" });
-      resto.filter(function (p) { return p.tipo !== "boleto"; }).forEach(function (p) { grupos.push({ t: p.texto, n: "" }); });
+      resto.filter(function (p) { return p.tipo === "empresa"; }).forEach(function (p) { grupos.push({ t: "Faturamento de empresas", n: "", d: p.texto, ir: "empresas", rot: "Definir empresas" }); });
+      resto.filter(function (p) { return p.tipo !== "boleto" && p.tipo !== "empresa"; }).forEach(function (p) { grupos.push({ t: p.texto, n: "" }); });
       html += U.painelHtml("O que falta resolver no mês", grupos.length + " assunto(s)", '<div class="conf-lista">' + grupos.map(function (g) {
         return '<article class="conf-item conf-atencao"><header><h3>' + U.esc(g.t) + (g.n ? ' <span class="secundario">· ' + U.esc(g.n) + "</span>" : "") + "</h3>" +
           (g.ir ? '<button class="botao miudo" data-acao="hotel-ir-tela" data-id="' + g.ir + '">' + g.rot + "</button>" : "") + "</header>" +
@@ -1284,6 +1393,9 @@
         if (el.dataset.chave === "dataHotel") T.filtros.mesHotel = el.value.slice(0, 7);
         T.renderizar();
       });
+    });
+    U.todos(".fat-empresa", U.el("conteudo")).forEach(function (el) {
+      el.addEventListener("change", function () { if (el.value) definirEmpresa(el.dataset.hosp, el.value); });
     });
     var arq = U.el("imp-arquivo"), drop = U.el("imp-drop");
     function lerArquivo(file) {

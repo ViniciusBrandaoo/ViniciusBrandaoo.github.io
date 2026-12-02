@@ -179,6 +179,32 @@ describe("9-10 faturamento mensal de empresa", () => {
     c = H.consolidarEmpresa(e.id, "2026-03");
     expect(c.saldoAFaturar).toBe(0);
   });
+
+  it("separa o Faturar empresa do DataHotel por empresa, mesmo sem empresa na reserva", () => {
+    const e = L.criar("empresas", { razaoSocial: "Construtora Exemplo Ltda", nomeFantasia: "Construtora Exemplo", cnpj: "00.000.000/0001-00" });
+    const f = L.criar("empresas", { razaoSocial: "Transportes Teste Ltda" });
+    const h1 = L.criar("hospedagens", { codigoOrigem: "AAA1", hospede: "Fulano", apartamento: "110", checkin: "2026-11-10", checkout: "2026-11-12", valorTotal: 31000, valorPago: 31000 });
+    const h2 = L.criar("hospedagens", { codigoOrigem: "BBB2", hospede: "Ciclano", apartamento: "111", checkin: "2026-11-20", checkout: "2026-11-21", valorTotal: 15500, valorPago: 15500 });
+    L.criar("hospedagens", { codigoOrigem: "CCC3", hospede: "Beltrano", apartamento: "112", checkin: "2026-11-20", checkout: "2026-11-21", valorTotal: 15500, valorPago: 15500 });
+    L.criar("recebimentos", { data: "2026-11-12", reserva: "AAA1", apartamento: "110", forma: "FATURADO", valorBruto: 31000 });
+    L.criar("recebimentos", { data: "2026-11-21", reserva: "BBB2", apartamento: "111", forma: "FATURADO", valorBruto: 15500 });
+    L.criar("recebimentos", { data: "2026-11-21", reserva: "CCC3", apartamento: "112", forma: "PIX", valorBruto: 15500 });
+    // A recepção lançou o "Checkout de empresa" do apto 110; o 111 ainda está sem empresa.
+    L.criar("comprovantes", { data: "2026-11-12", apto: "110", forma: "FATURADO", valor: 31000, empresaId: e.id });
+    let itens = H.faturadasDoMes("2026-11");
+    expect(itens).toHaveLength(2);
+    expect(itens.find((x: any) => x.reserva === "AAA1").empresa.id).toBe(e.id);
+    expect(itens.find((x: any) => x.reserva === "BBB2").empresa).toBeNull();
+    expect(H.consolidarEmpresa(e.id, "2026-11").saldoAFaturar).toBe(31000);
+    // A Direção escolhe a empresa da hospedagem que faltava.
+    L.atualizar("hospedagens", h2.id, { empresaId: f.id, empresa: "Transportes Teste Ltda" });
+    itens = H.faturadasDoMes("2026-11");
+    expect(itens.every((x: any) => x.empresa)).toBe(true);
+    expect(H.consolidarEmpresa(f.id, "2026-11").total).toBe(15500);
+    const html = H.relatorioEmpresasHtml ? H.relatorioEmpresasHtml("2026-11", "") : "";
+    if (html) { expect(html).toContain("Construtora Exemplo Ltda"); expect(html).toContain("R$ 465,00"); }
+    expect(h1.id).toBeTruthy();
+  });
 });
 
 describe("11 frigobar diário e mensal", () => {
