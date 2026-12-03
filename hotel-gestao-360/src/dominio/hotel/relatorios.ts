@@ -111,31 +111,30 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   const ok = conf.resultados.filter((r) => r.situacao === "OK" && r.regra !== "C0");
 
   // ------------------------------------------------------------------ visual
-  const CSS = `@page{size:A4;margin:16mm 15mm}
-  *{box-sizing:border-box}body{font:10pt/1.5 'Segoe UI',Arial,sans-serif;color:#1d2733;margin:0}
-  .topo{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #9CCB8F;padding-bottom:12px;margin-bottom:20px}
-  .topo .logo{height:42px;display:block;margin-bottom:10px}
-  .marca{font-size:8pt;letter-spacing:.18em;text-transform:uppercase;color:#2F6B2B;font-weight:600}
-  h1{font-size:20pt;margin:2px 0 0;color:#171A16;font-weight:600}.periodo{text-align:right;font-size:8.5pt;color:#6b7684;line-height:1.4}.periodo b{color:#171A16;font-size:10pt}
-  h2{font-size:12pt;color:#171A16;margin:22px 0 8px;font-weight:600;page-break-after:avoid;display:flex;align-items:center;gap:8px}
-  h2:before{content:"";width:4px;height:14px;background:#9CCB8F;border-radius:2px}
-  .nota{color:#6b7684;font-size:8.5pt;margin:-4px 0 8px}
+  const CSS = `@page{size:A4;margin:16mm 16mm 14mm}
+  *{box-sizing:border-box}body{font:9.4pt/1.55 Manrope,'Segoe UI',Arial,sans-serif;color:#171A16;margin:0}
+  .topo{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #DDE6D8;padding-bottom:12px;margin-bottom:22px}
+  .topo .logo{height:34px;display:block;margin-bottom:12px}
+  .marca{font-size:8pt;font-weight:700;color:#2F6B2B}
+  h1{font-size:18pt;margin:0;color:#171A16;font-weight:800;letter-spacing:-.01em}.periodo{text-align:right;font-size:8pt;color:#6E756B;line-height:1.5}.periodo b{color:#171A16;font-size:9pt;font-weight:700}
+  h2{font-size:11.5pt;color:#171A16;margin:24px 0 8px;font-weight:800;page-break-after:avoid}
+  .nota{color:#6E756B;font-size:8.4pt;margin:-4px 0 8px}
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kpis.tres{grid-template-columns:repeat(3,1fr)}
-  .k{background:#F4F5F1;border-radius:8px;padding:10px 12px}.k span{display:block;font-size:7.8pt;color:#6b7684;text-transform:uppercase;letter-spacing:.04em}
-  .k b{display:block;font-size:15pt;color:#171A16;font-weight:600;margin:2px 0}.k i{font-style:normal;font-size:8pt;color:#6b7684}
-  .k.alerta{background:#fdf0ef}.k.alerta b{color:#b42318}.k.ok b{color:#1e7d3a}
-  table{width:100%;border-collapse:collapse;font-size:9pt}th{font-weight:600;color:#6b7684;font-size:7.6pt;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:5px 6px;border-bottom:1.5px solid #171A16}
-  td{padding:5px 6px;border-bottom:1px solid #e6e9ee;vertical-align:top}tr{page-break-inside:avoid}.d{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  tfoot{display:table-row-group}tfoot td{font-weight:600;border-top:1.5px solid #171A16;border-bottom:0}.fraco{color:#6b7684;font-size:8.3pt}
-  .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:7.8pt;font-weight:600;white-space:nowrap}.p-ok{background:#e7f5ec;color:#1e7d3a}.p-div{background:#fdecea;color:#b42318}.p-at{background:#fff4dc;color:#94600a}
-  .card{border:1px solid #e6e9ee;border-left:4px solid #b42318;border-radius:6px;padding:10px 12px;margin:8px 0;page-break-inside:avoid}.card.at{border-left-color:#9CCB8F}
-  .card b{color:#171A16}.card ul{margin:4px 0 0;padding-left:16px;color:#3c4754;font-size:9pt}
+  .k{background:#F4F8F2;border-radius:12px;padding:12px 14px}.k span{display:block;font-size:8pt;color:#5F665C;font-weight:600}
+  .k b{display:block;font-size:14pt;color:#171A16;font-weight:800;margin:3px 0}.k i{font-style:normal;font-size:8pt;color:#6E756B}
+  .k.alerta b{color:#8A5A00}.k.ok b{color:#2F6B2B}
+  table{width:100%;border-collapse:collapse;font-size:8.8pt}th{font-weight:600;color:#6E756B;font-size:7.8pt;text-align:left;padding:0 6px 7px;border-bottom:1px solid #DDE6D8}
+  td{padding:6px;border-bottom:1px solid #EEF2EB;vertical-align:top}tr{page-break-inside:avoid}.d{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tfoot{display:table-row-group}tfoot td{font-weight:800;border-top:1px solid #DDE6D8;border-bottom:0}.fraco{color:#6E756B;font-size:8.1pt}
+  .pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:7.6pt;font-weight:700;white-space:nowrap}.p-ok{background:#EAF4E6;color:#2F6B2B}.p-div{background:#FBF1DC;color:#8A5A00}.p-at{background:#F4F5F1;color:#5F665C}
+  .card{border:1px solid #EEF2EB;border-radius:12px;padding:12px 14px;margin:8px 0;page-break-inside:avoid;background:#fff}.card.at{background:#FAFBF8}
+  .card b{color:#171A16}.card ul{margin:4px 0 0;padding-left:16px;color:#3c4237;font-size:8.8pt}
   .grade{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .bar{height:8px;background:#9CCB8F;border-radius:4px;display:inline-block;vertical-align:middle}
-  .rodape{margin-top:22px;padding-top:6px;border-top:1px solid #e6e9ee;font-size:7.5pt;color:#8a94a1;display:flex;justify-content:space-between}
+  .bar{height:6px;background:#9CCB8F;border-radius:6px;display:inline-block;vertical-align:middle}
+  .rodape{margin-top:22px;padding-top:6px;border-top:1px solid #EEF2EB;font-size:7.4pt;color:#98A094;display:flex;justify-content:space-between}
   .quebra{page-break-before:always}`;
   const geradoEm = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-  const pagina = (t: string, sub: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(t)}</title><style>${CSS}</style></head><body>
+  const pagina = (t: string, sub: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(t)}</title><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>
   <div class="topo"><div>${o.logo ? `<img class="logo" src="${o.logo}" alt="Acácia Hotel">` : `<div class="marca">Acácia Hotel</div>`}<h1>${esc(t)}</h1></div><div class="periodo"><b>${br(inicio)} a ${br(fim)}</b><br>${esc(sub)}<br>emitido em ${geradoEm}</div></div>
   ${corpo}<div class="rodape"><span>Fonte: relatórios exportados do DataHotel (somente leitura; nada foi alterado lá).</span><span>Acácia Hotel · Av. Mato Grosso, 248, Centro, Canarana-MT</span></div></body></html>`;
   const kpis = (xs: [string, string, string, string?][], cls = "") => `<div class="kpis ${cls}">${xs.map(([a, b, c, t]) => `<div class="k ${t ?? ""}"><span>${esc(a)}</span><b>${b}</b><i>${esc(c)}</i></div>`).join("")}</div>`;
@@ -181,7 +180,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   // ------------------------------------------------------------------ 2) conferência
   const cardConf = (r: Resultado) => `<div class="card ${r.situacao === "ATENCAO" ? "at" : ""}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.titulo)}</b>${pill(r.situacao)}</div>
   <div class="fraco">${esc(r.entre)}</div><ul>${r.detalhes.slice(0, 10).map((d) => `<li>${esc(datasBR(d))}</li>`).join("")}${r.detalhes.length > 10 ? `<li>… e mais ${r.detalhes.length - 10}</li>` : ""}${ACAO[r.regra] ? `<li><b>O que fazer:</b> ${esc(ACAO[r.regra]!)}</li>` : ""}</ul></div>`;
-  const p2 = pagina("Conferência do fechamento", `relatórios cruzados de ${br(conf.inicio)} a ${br(conf.fim)}`,
+  const p2 = pagina("Anexo A · Conferência", `relatórios cruzados de ${br(conf.inicio)} a ${br(conf.fim)}`,
     kpis([["Pontos que batem", String(conf.resumo.ok), "conferidos e corretos", "ok"], ["Divergências", String(conf.resumo.divergentes), "precisam de correção", conf.resumo.divergentes ? "alerta" : "ok"], ["Atenção", String(conf.resumo.atencao), "pedem olhar da equipe"]], "tres") +
     (div.length ? `<h2>Divergências</h2>${div.map(cardConf).join("")}` : "") +
     (aten.length ? `<h2>Pontos de atenção</h2>${aten.map(cardConf).join("")}` : "") +
@@ -238,7 +237,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     return `<h2 class="quebra">Contas a pagar</h2><p class="nota">Lançadas no Hotel 360 (nota chega → lança → a Direção autoriza → paga).</p>` +
       kpis([["A pagar", brl(soma(abertas.map((c) => c.valor))), `${abertas.length} conta(s)`, abertas.length ? "alerta" : "ok"], ["Vencidas", brl(soma(vencidas.map((c) => c.valor))), `${vencidas.length} conta(s)`, vencidas.length ? "alerta" : ""],
         ["Pago", brl(soma(pagas.map((c) => c.pago ?? c.valor))), `${pagas.length} conta(s)`], ["Juros pagos", brl(soma(pagas.map((c) => (c.pago ?? c.valor) - c.valor))), "por atraso"]]) +
-      (abertas.length ? `<h2>Em aberto (por vencimento)</h2>` + tabela(["Vencimento", "Conta", "Fornecedor", "Situação", "Valor"], abertas.map((c) => [c.vencimento < HOJE ? `<b style="color:#b42318">${br(c.vencimento)}</b>` : br(c.vencimento), esc(c.descricao), esc(c.fornecedor ?? "—"), esc(STATUS[c.status] ?? c.status), brl(c.valor)]), [4], ["Total", "", "", "", brl(soma(abertas.map((c) => c.valor)))]) : "") +
+      (abertas.length ? `<h2>Em aberto (por vencimento)</h2>` + tabela(["Vencimento", "Conta", "Fornecedor", "Situação", "Valor"], abertas.map((c) => [c.vencimento < HOJE ? `<b style="color:#8A5A00">${br(c.vencimento)}</b>` : br(c.vencimento), esc(c.descricao), esc(c.fornecedor ?? "—"), esc(STATUS[c.status] ?? c.status), brl(c.valor)]), [4], ["Total", "", "", "", brl(soma(abertas.map((c) => c.valor)))]) : "") +
       `<h2>Pagas</h2>` + tabela(["Pago em", "Conta", "Fornecedor", "Vencimento", "Documento", "Pago", "Juros"], pagas.map((c) => [br(c.dataPagamento ?? ""), esc(c.descricao), esc(c.fornecedor ?? "—"), br(c.vencimento), brl(c.valor), brl(c.pago ?? c.valor), (c.pago ?? c.valor) - c.valor ? brl((c.pago ?? c.valor) - c.valor) : "—"]), [4, 5, 6],
         ["Total", "", "", "", brl(soma(pagas.map((c) => c.valor))), brl(soma(pagas.map((c) => c.pago ?? c.valor))), brl(soma(pagas.map((c) => (c.pago ?? c.valor) - c.valor)))]) +
       `<h2>Despesas por categoria</h2>` + tabela(["Categoria", "", "Valor"], [...porCat].sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), barra(v, Math.max(...porCat.values()), 200), brl(v)]), [2], ["Total", "", brl(soma([...porCat.values()]))]) +
@@ -251,7 +250,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     if (!ex) return "";
     const t = soma(ex.receber.map((r) => r.valor));
     return `<h2 class="quebra">Empresas a receber</h2><p class="nota">Notas emitidas para empresas e ainda não pagas (lançadas no Hotel 360). ${ex.empresas.total} empresas conveniadas cadastradas, ${ex.empresas.incompletas} com cadastro incompleto.</p>` +
-      tabela(["Empresa", "NF", "Vencimento", "Previsão", "Valor", "Situação da cobrança"], ex.receber.map((r) => [esc(r.empresa), esc(r.nf), r.vencimento ? (r.vencimento < HOJE ? `<b style="color:#b42318">${br(r.vencimento)}</b>` : br(r.vencimento)) : "sem data", r.previsao ? br(r.previsao) : "—", brl(r.valor), `<span class="fraco">${esc(r.observacoes)}</span>`]), [4], ["Total", "", "", "", brl(t), ""]);
+      tabela(["Empresa", "NF", "Vencimento", "Previsão", "Valor", "Situação da cobrança"], ex.receber.map((r) => [esc(r.empresa), esc(r.nf), r.vencimento ? (r.vencimento < HOJE ? `<b style="color:#8A5A00">${br(r.vencimento)}</b>` : br(r.vencimento)) : "sem data", r.previsao ? br(r.previsao) : "—", brl(r.valor), `<span class="fraco">${esc(r.observacoes)}</span>`]), [4], ["Total", "", "", "", brl(t), ""]);
   }
   function secaoRecorrentes(): string {
     const rs = (ex?.recorrentes ?? []).filter((r) => r.ativa !== false && (!r.fim || r.fim >= HOJE)).sort((a, b) => a.dia - b.dia);
@@ -299,7 +298,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
 
   // ------------------------------------------------------------------ 3) financeiro
   const maxDia = Math.max(...porDia.values(), 1);
-  const p3 = pagina("Financeiro", "recebimentos, caixa, faturamento e empresas",
+  const p3 = pagina("Anexo B · Financeiro", "recebimentos, caixa, faturamento e empresas",
     kpis([["Recebido", brl(total), `${rec.length} recebimentos`], ["Média por dia", brl(Math.round(total / dias(inicio, fim).length)), `${dias(inicio, fim).length} dias`],
       ["Faturado (empresas)", brl(faturado), pct(faturado, total) + " do recebido", faturado ? "alerta" : ""], ["Contas a receber lançadas", brl(aReceberTotal), `${aReceber.length} título(s)`]]) +
     `<h2>Recebido por dia</h2>` + tabela(["Dia", "", "Valor"], dias(inicio, fim).map((d) => { const v = porDia.get(d) ?? 0; return [br(d), barra(v, maxDia, 260), brl(v)]; }), [2], ["Total", "", brl(total)]) +
@@ -322,7 +321,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     tabela(["Dia", "Diárias", "Consumo", "Balcão", "Total"], fatDiario.map((f) => [br(f.dia), brl(f.diaria), brl(f.consumo), brl(f.venda), brl(f.total)]), [1, 2, 3, 4], ["Total", brl(diariasPeriodo), brl(consumoPeriodo), brl(vendaPeriodo), brl(soma(fatDiario.map((f) => f.total)))]) +
     `<h2>Empresas</h2><div class="card"><b>Faturado para empresas: emitir nota e boleto</b><ul><li>${brl(faturado)} lançados como "Faturar empresa" de ${br(inicio)} a ${br(fim)}, separados por empresa abaixo.</li><li>A nota e o boleto são emitidos fora do DataHotel; depois de emitidos, registre o número e o vencimento em Empresas > Boletos e notas.</li><li><b>O que fazer:</b> ${ACAO.C8}</li></ul></div>` +
     `<p class="nota">Hospedagens lançadas como "Faturar empresa", com a empresa cadastrada na reserva do DataHotel.</p>` +
-    tabela(["Data", "Reserva", "Hóspede", "Empresa", "Valor"], rec.filter((r) => r.forma === "FATURADO").sort((a, b) => a.dia.localeCompare(b.dia)).map((r) => [br(r.dia), esc(r.reserva || "—"), esc(titulo((r.reserva && nomeDe.get(r.reserva)) || r.pagador || "")), empresaDe ? (empresaDe.get(r.reserva) ? `<b>${esc(empresaDe.get(r.reserva)!)}</b>` : '<span style="color:#b42318">sem empresa na reserva</span>') : "—", brl(r.valor)]), [4], ["Total", "", "", "", brl(faturado)]) +
+    tabela(["Data", "Reserva", "Hóspede", "Empresa", "Valor"], rec.filter((r) => r.forma === "FATURADO").sort((a, b) => a.dia.localeCompare(b.dia)).map((r) => [br(r.dia), esc(r.reserva || "—"), esc(titulo((r.reserva && nomeDe.get(r.reserva)) || r.pagador || "")), empresaDe ? (empresaDe.get(r.reserva) ? `<b>${esc(empresaDe.get(r.reserva)!)}</b>` : '<span style="color:#8A5A00">sem empresa na reserva</span>') : "—", brl(r.valor)]), [4], ["Total", "", "", "", brl(faturado)]) +
     (empresaDe ? (() => { const g = new Map<string, number>(); for (const r of rec.filter((x) => x.forma === "FATURADO")) { const e = empresaDe.get(r.reserva) || "Sem empresa na reserva (corrigir no DataHotel)"; g.set(e, (g.get(e) ?? 0) + r.valor); }
       return `<h2>Faturado por empresa</h2><p class="nota">O que é de empresa vai para a empresa: soma do "Faturar empresa" pela empresa cadastrada na reserva do DataHotel.</p>` + tabela(["Empresa", "Valor"], [...g].sort((a, b) => b[1] - a[1]).map(([e, v]) => [esc(e), brl(v)]), [1], ["Total", brl(faturado)]); })() : "") +
     secaoPrevisao() +
@@ -333,7 +332,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   for (const c of cafe) cafePorDia.set(c.dia, (cafePorDia.get(c.dia) ?? 0) + c.pessoas);
   const prods = [...produtos].sort((a, b) => b[1].venda - a[1].venda);
   const negativos = estoque.filter((e) => e.saldo < 0 && e.descricao);
-  const p4 = pagina("Hospedagem e operação", "ocupação, hospedagens, café, frigobar e estoque",
+  const p4 = pagina("Anexo C · Operação", "ocupação, hospedagens, café, frigobar e estoque",
     kpis([["Ocupação média", pct(noitesVendidas, noites.length * VENDAVEIS), `${VENDAVEIS} aptos vendáveis (${BLOQ} bloqueados)`], ["Noites vendidas", String(noitesVendidas), "apto × noite"],
       ["Hóspedes-noite", String(soma(noites.map((n) => n.hosp))), "pessoas × noite"], ["Hospedagens", String(hospedagens.length), "no período"]]) +
     `<h2>Ocupação por noite</h2>` + tabela(["Noite", "", "Aptos", "Taxa", "Hóspedes", "Café na manhã seguinte"], noites.map((n) => {
@@ -349,7 +348,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     }), [1, 2, 3, 4], ["Total", String(cafe.filter((c) => c.dia >= inicio && c.dia <= fim).length), String(soma(cafe.filter((c) => c.dia >= inicio && c.dia <= fim).map((c) => c.adultos))), String(soma(cafe.filter((c) => c.dia >= inicio && c.dia <= fim).map((c) => c.criancas))), String(soma(cafe.filter((c) => c.dia >= inicio && c.dia <= fim).map((c) => c.pessoas)))]) +
     `<h2 class="quebra">Extrato das hospedagens</h2>` + tabela(["Apto", "Hóspede", "Entrada", "Saída", "Diárias", "Consumo", "Pago", "Saldo"], hospedagens.map((r) => {
       const s = r.diariaLancada + r.consumo - r.recebido;
-      return [esc(r.apto), `${esc(nomeDe.get(r.codigo) ?? "")}<div class="fraco">${esc(r.codigo)} · ${esc(r.situacao)}</div>`, brCurto(r.checkin), brCurto(r.checkout), brl(r.diariaLancada), r.consumo ? brl(r.consumo) : "—", brl(r.recebido), s > 0 ? `<b style="color:#b42318">${brl(s)}</b>` : s < 0 ? `<span class="fraco">${brl(s)}</span>` : "—"];
+      return [esc(r.apto), `${esc(nomeDe.get(r.codigo) ?? "")}<div class="fraco">${esc(r.codigo)} · ${esc(r.situacao)}</div>`, brCurto(r.checkin), brCurto(r.checkout), brl(r.diariaLancada), r.consumo ? brl(r.consumo) : "—", brl(r.recebido), s > 0 ? `<b style="color:#8A5A00">${brl(s)}</b>` : s < 0 ? `<span class="fraco">${brl(s)}</span>` : "—"];
     }), [4, 5, 6, 7], ["", "Total", "", "", brl(soma(hospedagens.map((r) => r.diariaLancada))), brl(soma(hospedagens.map((r) => r.consumo))), brl(soma(hospedagens.map((r) => r.recebido))), brl(soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido)))]) +
   `<p class="fraco">Saldo total = a receber ${brl(pendente)} menos pago a mais ${brl(soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido).filter((s) => s < 0)).toString().startsWith("-") ? -soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido).filter((s) => s < 0)) : 0)} (hóspede que pagou adiantado e segue hospedado).</p>` +
     `<p class="fraco">Valores do extrato de cada reserva no DataHotel (a estadia inteira, mesmo quando começa antes ou termina depois do período).</p>` +
@@ -364,25 +363,25 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   // Cada item do pedido da Fernanda: onde está nos relatórios ou por que ainda não tem dado.
   const S = { ok: '<span class="pill p-ok">No relatório</span>', parcial: '<span class="pill p-at">Parcial</span>', sem: '<span class="pill p-div">Sem dado</span>' };
   const ITENS: [string, string, string][] = [
-    ["Extrato diário de hospedagem", S.ok, "Relatório 4 · Extrato das hospedagens (diárias, consumo, pago e saldo de cada reserva)."],
-    ["Taxa de ocupação (bloqueados fora da conta)", S.ok, `Relatório 4 · Ocupação por noite, sobre ${VENDAVEIS} aptos vendáveis.`],
-    ["Relatório diário (situação do dia)", S.ok, "Relatórios 1 e 4 · ocupação, hóspedes, recebido do dia e saldos."],
-    ["Café da manhã (adultos, crianças, previstos)", S.ok, "Relatório 4 · Café da manhã por dia, com adultos e crianças, e café × ocupação."],
+    ["Extrato diário de hospedagem", S.ok, "Anexo C · Operação · Extrato das hospedagens (diárias, consumo, pago e saldo de cada reserva)."],
+    ["Taxa de ocupação (bloqueados fora da conta)", S.ok, `Anexo C · Operação · Ocupação por noite, sobre ${VENDAVEIS} aptos vendáveis.`],
+    ["Relatório diário (situação do dia)", S.ok, "Fechamento e Anexo C · ocupação, hóspedes, recebido do dia e saldos."],
+    ["Café da manhã (adultos, crianças, previstos)", S.ok, "Anexo C · Operação · Café da manhã por dia, com adultos e crianças, e café × ocupação."],
     ["Enxoval e governança", S.sem, "O DataHotel não controla enxoval. Precisa ser lançado pela governança no Hotel 360."],
-    ["Fechamento diário de caixa por forma de pagamento", S.ok, "Relatório 3 · Caixa dia a dia e Fechamentos de caixa (livro-caixa até o último caixa fechado)."],
-    ["Faturado × recebido", S.ok, "Relatórios 1 e 3 · recebido em caixa e bancos separado do faturado para empresas."],
-    ["Conciliação de cartões e depósitos (taxas, antecipação)", extrato ? S.parcial : S.sem, extrato ? "Relatório 3 · Conciliação bancária BB × DataHotel por forma. Falta o relatório da Cielo para fechar venda por venda." : "Precisa do extrato bancário e do relatório da maquininha (Cielo)."],
-    ["Faturamento mensal das empresas", empresaDe && ex ? S.ok : S.parcial, empresaDe ? `Relatório 3 · faturado por hospedagem com a empresa da reserva, soma por empresa e títulos a receber${ex ? `; ${ex.empresas.total} empresas com regras de faturamento cadastradas` : ""}.` : "Relatório 3 · faturado por hospedagem. Falta o Relatório de Reservas agrupado por Empresas para saber a empresa de cada uma."],
-    ["Previsão de recebimento por reserva (dia, forma, valor)", res.length ? S.ok : S.sem, "Relatório 3 · Previsão de recebimento: cada reserva com a data de saída, se é faturada para empresa ou paga no check-out, e quanto falta receber."],
-    ["Notas fiscais e boletos", ex?.receber.length ? S.parcial : S.sem, ex?.receber.length ? `Relatório 3 · Empresas a receber: ${ex.receber.length} notas em aberto com número, valor, vencimento e cobrança. As notas e boletos são emitidos fora do DataHotel; a data de emissão de cada nota não veio.` : "Nenhuma fatura, NFS-e ou boleto emitido no DataHotel no período."],
-    ["Cobrança das empresas", ex ? S.ok : S.parcial, ex ? "Relatório 3 · Empresas a receber: NF, vencimento, previsão e situação da cobrança de cada título." : "Relatórios 1 e 3 · valor sem cobrança apontado; contas a receber lançadas listadas."],
-    ["Frigobar (vendas, margem, não cobrados)", S.ok, "Relatório 4 · produtos vendidos, custo, venda e margem; consumo por hospedagem no extrato."],
-    ["Estoque", S.parcial, `Relatório 4 · itens com saldo negativo (posição de ${br("2026-11-06")}).`],
-    ["Fornecedores e contas a pagar", contas.length ? S.ok : S.sem, contas.length ? `Relatório 3 · Contas a pagar: em aberto, vencidas, pagas com juros e por categoria (${contas.length} contas lançadas no Hotel 360).` : "O Contas a Pagar do DataHotel está vazio. Precisa ser lançado no Hotel 360."],
-    ["Despesas fixas e variáveis / calendário", ex?.recorrentes?.length ? S.ok : contas.length ? S.parcial : S.sem, ex?.recorrentes?.length ? `Relatório 3 · calendário do mês e do próximo com ${ex.recorrentes.length} contas fixas/variáveis (valores de setembro), despesas por categoria e por mês. Telefone: sem conta na planilha.` : contas.length ? "Relatório 3 · despesas por categoria e por mês. Falta marcar quais são fixas com o dia de vencimento." : "Sem despesas lançadas."],
-    ["Fluxo de caixa realizado × previsto", S.parcial, "Realizado: Relatório 3 (recebido por dia). Previsto depende das contas a pagar e a receber lançadas."],
-    ["Conferência e divergências do fechamento", S.ok, "Relatório 2 · tudo o que bate, divergências e pontos de atenção com o que fazer."],
-    ["Funcionários, ponto, banco de horas e diárias", ex && ex.folha.length ? S.parcial : S.sem, ex && ex.folha.length ? "Relatório 4 · folha do mês com salário, produtividade, ticket, horas extras, noturnas, atrasos e faltas. Falta: admissão, agência/conta e o saldo do banco de horas (EZPoint)." : "Não vêm do DataHotel; dependem do cadastro e do ponto lançados no Hotel 360."],
+    ["Fechamento diário de caixa por forma de pagamento", S.ok, "Anexo B · Financeiro · Caixa dia a dia e Fechamentos de caixa (livro-caixa até o último caixa fechado)."],
+    ["Faturado × recebido", S.ok, "Fechamento e Anexo B · recebido em caixa e bancos separado do faturado para empresas."],
+    ["Conciliação de cartões e depósitos (taxas, antecipação)", extrato ? S.parcial : S.sem, extrato ? "Anexo B · Financeiro · Conciliação bancária BB × DataHotel por forma. Falta o relatório da Cielo para fechar venda por venda." : "Precisa do extrato bancário e do relatório da maquininha (Cielo)."],
+    ["Faturamento mensal das empresas", empresaDe && ex ? S.ok : S.parcial, empresaDe ? `Anexo B · Financeiro · faturado por hospedagem com a empresa da reserva, soma por empresa e títulos a receber${ex ? `; ${ex.empresas.total} empresas com regras de faturamento cadastradas` : ""}.` : "Anexo B · Financeiro · faturado por hospedagem. Falta o Relatório de Reservas agrupado por Empresas para saber a empresa de cada uma."],
+    ["Previsão de recebimento por reserva (dia, forma, valor)", res.length ? S.ok : S.sem, "Anexo B · Financeiro · Previsão de recebimento: cada reserva com a data de saída, se é faturada para empresa ou paga no check-out, e quanto falta receber."],
+    ["Notas fiscais e boletos", ex?.receber.length ? S.parcial : S.sem, ex?.receber.length ? `Anexo B · Financeiro · Empresas a receber: ${ex.receber.length} notas em aberto com número, valor, vencimento e cobrança. As notas e boletos são emitidos fora do DataHotel; a data de emissão de cada nota não veio.` : "Nenhuma fatura, NFS-e ou boleto emitido no DataHotel no período."],
+    ["Cobrança das empresas", ex ? S.ok : S.parcial, ex ? "Anexo B · Financeiro · Empresas a receber: NF, vencimento, previsão e situação da cobrança de cada título." : "Fechamento e Anexo B · valor sem cobrança apontado; contas a receber lançadas listadas."],
+    ["Frigobar (vendas, margem, não cobrados)", S.ok, "Anexo C · Operação · produtos vendidos, custo, venda e margem; consumo por hospedagem no extrato."],
+    ["Estoque", S.parcial, `Anexo C · Operação · itens com saldo negativo (posição de ${br("2026-11-06")}).`],
+    ["Fornecedores e contas a pagar", contas.length ? S.ok : S.sem, contas.length ? `Anexo B · Financeiro · Contas a pagar: em aberto, vencidas, pagas com juros e por categoria (${contas.length} contas lançadas no Hotel 360).` : "O Contas a Pagar do DataHotel está vazio. Precisa ser lançado no Hotel 360."],
+    ["Despesas fixas e variáveis / calendário", ex?.recorrentes?.length ? S.ok : contas.length ? S.parcial : S.sem, ex?.recorrentes?.length ? `Anexo B · Financeiro · calendário do mês e do próximo com ${ex.recorrentes.length} contas fixas/variáveis (valores de setembro), despesas por categoria e por mês. Telefone: sem conta na planilha.` : contas.length ? "Anexo B · Financeiro · despesas por categoria e por mês. Falta marcar quais são fixas com o dia de vencimento." : "Sem despesas lançadas."],
+    ["Fluxo de caixa realizado × previsto", S.parcial, "Realizado: Anexo B · Financeiro (recebido por dia). Previsto depende das contas a pagar e a receber lançadas."],
+    ["Conferência e divergências do fechamento", S.ok, "Anexo A · Conferência · tudo o que bate, divergências e pontos de atenção com o que fazer."],
+    ["Funcionários, ponto, banco de horas e diárias", S.parcial, "Fechamento, página 6 · salário do contrato, Ticket, diárias e jantas pagas pelo caixa e o ponto de 01 a 30/11 de cada pessoa. Falta: produtividade de novembro (decisão da Direção) e o saldo acumulado do banco de horas, que o EZPoint não traz."],
     ["Fechamento do mês", S.parcial, fim < HOJE ? `Relatórios de ${br(inicio)} a ${br(fim)}. Falta a Direção fechar o caixa do DataHotel (aberto desde 13/11) e aprovar o mês no Hotel 360.` : "O mês ainda está em andamento."],
   ];
   const p5 = pagina("Itens pedidos pela Direção", "onde está cada item e o que ainda falta",
