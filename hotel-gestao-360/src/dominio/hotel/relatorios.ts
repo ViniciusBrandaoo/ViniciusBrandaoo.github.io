@@ -20,9 +20,11 @@ export interface ExtrasRelatorio {
   folha: { competencia: string; nome: string; funcao: string; vinculo: string; valorSalario: number; valorProdutividade: number; valorTicket: number; he50: string; he100: string; noturnas: string; atrasos: string; faltas: number; dataPagamento: string; observacoes: string }[];
   empresas: { total: number; incompletas: number };
   recorrentes?: { descricao: string; tipoConta: string; categoria: string; valorPrevisto: number; dia: number; fim?: string; observacoes?: string; ativa?: boolean }[];
+  /** Empresa de cada reserva faturada, como está no Hotel 360 (lida da Lista de Reservas do DataHotel). */
+  empresaPorReserva?: Record<string, string>;
 }
 
-export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: ConferenciaResumo; inicio: string; fim: string; hoje: string; contas?: ContaRelatorio[]; extras?: ExtrasRelatorio }): Relatorio[] {
+export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: ConferenciaResumo; inicio: string; fim: string; hoje: string; contas?: ContaRelatorio[]; extras?: ExtrasRelatorio; logo?: string }): Relatorio[] {
   const { texto, conf, inicio, fim } = o;
   const HOJE = o.hoje;
   // ------------------------------------------------------------------ leitura
@@ -41,9 +43,13 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   const rec = recebimentosDeLinhas(lerContasRecebidasDataHotel(texto("recebidas") ?? "", inicio)?.linhas ?? []).filter((r) => r.dia >= inicio && r.dia <= fim);
   const textoReservas = texto("reservas"); // o agrupado por empresa não traz a Situação
   const resLinhas = textoReservas ? (lerRelatorioReservasDataHotel(textoReservas)?.linhas ?? []) : [];
-  const nomeDe = new Map(resLinhas.map((l) => [l.codigo ?? "", titulo((l.hospede ?? "").trim().split(/\s+/).slice(0, 2).join(" "))]));
+  // Nome e sobrenome; "da", "de", "do" não contam como sobrenome ("Darlei Da" vira "Darlei da Silva").
+  const nomeCurto = (n: string) => { const p = n.trim().split(/\s+/), out: string[] = [];
+    for (const w of p) { out.push(w); if (out.length >= 2 && !/^(da|de|do|das|dos|e)$/i.test(w)) break; }
+    return titulo(out.join(" ")).replace(/ (Da|De|Do|Das|Dos|E) /g, (m) => m.toLowerCase()); };
+  const nomeDe = new Map(resLinhas.map((l) => [l.codigo ?? "", nomeCurto(l.hospede ?? "")]));
   const res = reservasDeLinhas(resLinhas).filter((r) => !/cancel/i.test(r.situacao));
-  const fatDiario = lerFaturamentoDiario(texto("fatDiario") ?? "");
+  const fatDiario = lerFaturamentoDiario(texto("fatDiario") ?? "").filter((f) => f.dia >= inicio && f.dia <= fim);
   const aReceber = lerContasAReceber(texto("aReceber") ?? "");
   const estoque = lerEstoque(texto("estoque") ?? "");
   const cafeR = lerListaCafeDataHotel(texto("cafe") ?? "", inicio);
@@ -107,7 +113,8 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   // ------------------------------------------------------------------ visual
   const CSS = `@page{size:A4;margin:16mm 15mm}
   *{box-sizing:border-box}body{font:10pt/1.5 'Segoe UI',Arial,sans-serif;color:#1d2733;margin:0}
-  .topo{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #171A16;padding-bottom:10px;margin-bottom:18px}
+  .topo{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #9CCB8F;padding-bottom:12px;margin-bottom:20px}
+  .topo .logo{height:42px;display:block;margin-bottom:10px}
   .marca{font-size:8pt;letter-spacing:.18em;text-transform:uppercase;color:#2F6B2B;font-weight:600}
   h1{font-size:20pt;margin:2px 0 0;color:#171A16;font-weight:600}.periodo{text-align:right;font-size:8.5pt;color:#6b7684;line-height:1.4}.periodo b{color:#171A16;font-size:10pt}
   h2{font-size:12pt;color:#171A16;margin:22px 0 8px;font-weight:600;page-break-after:avoid;display:flex;align-items:center;gap:8px}
@@ -129,8 +136,8 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   .quebra{page-break-before:always}`;
   const geradoEm = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   const pagina = (t: string, sub: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(t)}</title><style>${CSS}</style></head><body>
-  <div class="topo"><div><div class="marca">Acácia Hotel · Gestão</div><h1>${esc(t)}</h1></div><div class="periodo"><b>${br(inicio)} a ${br(fim)}</b><br>${esc(sub)}<br>gerado em ${geradoEm}</div></div>
-  ${corpo}<div class="rodape"><span>Fonte: relatórios exportados do DataHotel (somente leitura; nada foi alterado lá).</span><span>Acácia Hotel · Gestão</span></div></body></html>`;
+  <div class="topo"><div>${o.logo ? `<img class="logo" src="${o.logo}" alt="Acácia Hotel">` : `<div class="marca">Acácia Hotel</div>`}<h1>${esc(t)}</h1></div><div class="periodo"><b>${br(inicio)} a ${br(fim)}</b><br>${esc(sub)}<br>emitido em ${geradoEm}</div></div>
+  ${corpo}<div class="rodape"><span>Fonte: relatórios exportados do DataHotel (somente leitura; nada foi alterado lá).</span><span>Acácia Hotel · Av. Mato Grosso, 248, Centro, Canarana-MT</span></div></body></html>`;
   const kpis = (xs: [string, string, string, string?][], cls = "") => `<div class="kpis ${cls}">${xs.map(([a, b, c, t]) => `<div class="k ${t ?? ""}"><span>${esc(a)}</span><b>${b}</b><i>${esc(c)}</i></div>`).join("")}</div>`;
   const tabela = (cab: string[], linhas: string[][], dir: number[] = [], rodape?: string[]) =>
     `<table><thead><tr>${cab.map((h, i) => `<th${dir.includes(i) ? ' class="d"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((v, i) => `<td${dir.includes(i) ? ' class="d"' : ""}>${v}</td>`).join("")}</tr>`).join("")}</tbody>${rodape ? `<tfoot><tr>${rodape.map((v, i) => `<td${dir.includes(i) ? ' class="d"' : ""}>${v}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
@@ -139,7 +146,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
 
   // Linguagem simples para cada ponto da conferência.
   const ACAO: Record<string, string> = {
-    C8: "Emitir as faturas ou lançar as contas a receber das empresas no DataHotel.",
+    C8: "Emitir a nota fiscal e o boleto de cada empresa até o dia 5 e registrar em Empresas > Boletos e notas.",
     C15: "Confirmar com a recepção se a retirada das diárias foi um desconto autorizado.",
     C3: "Conferir no próximo fechamento de caixa: os recebimentos feitos depois do último fechamento entram nele.",
     C11: "A recepção confere quem tomou café: pode ser hóspede extra, day use ou quem não desceu.",
@@ -148,17 +155,25 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     C14: "Lançar as entradas de estoque no DataHotel (lavanderia, cópias e bebidas estão negativos).",
   };
 
+  const empresaDe = (() => {
+    const m = texto("reservasEmpresa") ? lerReservasPorEmpresa(texto("reservasEmpresa")!) : null;
+    const ext = o.extras?.empresaPorReserva;
+    if (!m && !ext) return null;
+    const r = new Map<string, string>(m ?? []);
+    if (ext) for (const [k, v] of Object.entries(ext)) if (v) r.set(k, v);
+    return r;
+  })();
   // ------------------------------------------------------------------ 1) resumo executivo
   const p1 = pagina("Resumo executivo", "visão geral para a Direção",
     kpis([["Recebido", brl(total), `${rec.length} recebimentos`], ["Em caixa e bancos", brl(emCaixa), "dinheiro, Pix e cartões"],
-      ["Faturado para empresas", brl(faturado), "ainda a cobrar", faturado ? "alerta" : ""], ["Ocupação média", pct(noitesVendidas, noites.length * VENDAVEIS), `${noitesVendidas} noites vendidas`]]) +
+      ["Faturado para empresas", brl(faturado), "emitir nota e boleto", faturado ? "alerta" : ""], ["Ocupação média", pct(noitesVendidas, noites.length * VENDAVEIS), `${noitesVendidas} noites vendidas`]]) +
     `<div style="height:10px"></div>` +
     kpis([["Diárias lançadas", brl(diariasPeriodo), `${br(inicio)} a ${br(fatFim)}`], ["Diária média", brl(adr), "por apto ocupado"],
-      ["Saldo de hospedagens", brl(pendente), `${saldos.length} reserva(s)`, pendente ? "alerta" : "ok"], ["Conferência", `${conf.resumo.divergentes} divergência(s)`, `${conf.resumo.ok} pontos batem`, conf.resumo.divergentes ? "alerta" : "ok"]]) +
+      ["Saldo de hospedagens", brl(pendente), `${saldos.length} ${saldos.length === 1 ? "reserva" : "reservas"}`, pendente ? "alerta" : "ok"], ["Conferência", `${conf.resumo.divergentes} ${conf.resumo.divergentes === 1 ? "divergência" : "divergências"}`, `${conf.resumo.ok} pontos batem`, conf.resumo.divergentes ? "alerta" : "ok"]]) +
     `<h2>O que precisa de decisão</h2>` +
-    `<div class="card"><b>Empresas sem cobrança — ${brl(faturado)}</b><ul><li>Lançado como "Faturar empresa" no período, mas o DataHotel não tem nenhuma fatura emitida e só ${brl(aReceberTotal)} em contas a receber.</li><li>No fechamento do caixa de 05/11, R$ 5.130,00 foram para a conta Banco do Brasil como se tivessem sido recebidos.</li><li><b>O que fazer:</b> ${ACAO.C8}</li></ul></div>` +
-    `<div class="card"><b>Apto 107 — 12 diárias retiradas (R$ 2.580,00)</b><ul><li>Reserva ASJ265945, 24/10 a 07/11. Somava R$ 2.795,00 com R$ 215,00 pagos; no checkout ficou só uma diária de R$ 215,00, quitada.</li><li><b>O que fazer:</b> ${ACAO.C15}</li></ul></div>` +
-    (saldos.length ? `<div class="card at"><b>Hóspedes com saldo em aberto — ${brl(pendente)}</b><ul>${saldos.map((x) => `<li>Apto ${esc(x.r.apto)} · ${esc(nomeDe.get(x.r.codigo) ?? "")} (${br(x.r.checkin)} a ${br(x.r.checkout)}): falta ${brl(x.saldo)}${x.r.checkout < HOJE && /checked-in/i.test(x.r.situacao) ? " · <b>saída prevista já passou e segue em check-in</b>" : ""}</li>`).join("")}</ul></div>` : "") +
+    `<div class="card"><b>Empresas a cobrar: ${brl(faturado)}</b><ul><li>Lançado como "Faturar empresa" no período. A nota e o boleto são emitidos fora do DataHotel (lá só há ${brl(aReceberTotal)} em contas a receber).</li>${empresaDe ? (() => { const g = new Map<string, number>(); for (const r of rec.filter((x) => x.forma === "FATURADO")) { const e = empresaDe.get(r.reserva) || "sem empresa na reserva"; g.set(e, (g.get(e) ?? 0) + r.valor); } return "<li>" + [...g].sort((x, y) => y[1] - x[1]).map(([e, v]) => esc(e) + " " + brl(v)).join(" · ") + "</li>"; })() : ""}<li><b>O que fazer:</b> ${ACAO.C8}</li></ul></div>` +
+    (() => { const c15 = conf.resultados.find((r) => r.regra === "C15" && r.situacao !== "OK"); return c15 ? `<div class="card"><b>Noites sem diária lançada: ${c15.detalhes.length} ${c15.detalhes.length === 1 ? "reserva" : "reservas"}</b><ul>${c15.detalhes.map((d) => `<li>${esc(datasBR(d))}</li>`).join("")}<li><b>O que fazer:</b> ${ACAO.C15}</li></ul></div>` : ""; })() +
+    (saldos.length ? `<div class="card at"><b>Hóspedes com saldo em aberto: ${brl(pendente)}</b><ul>${saldos.map((x) => `<li>Apto ${esc(x.r.apto)} · ${esc(nomeDe.get(x.r.codigo) ?? "")} (${br(x.r.checkin)} a ${br(x.r.checkout)}): falta ${brl(x.saldo)}${x.r.checkout < HOJE && /checked-in/i.test(x.r.situacao) ? " · <b>saída prevista já passou e segue em check-in</b>" : ""}</li>`).join("")}</ul></div>` : "") +
     `<h2>Como estão as contas</h2>` +
     `<div class="grade"><div>${tabela(["Forma de recebimento", "Valor", "%"], [...porForma].sort((a, b) => b[1] - a[1]).map(([f, v]) => [esc(nomeForma(f)), brl(v), pct(v, total)]), [1, 2], ["Total", brl(total), "100%"])}</div>` +
     `<div>${tabela(["Receita lançada", "Valor"], [["Diárias", brl(diariasPeriodo)], ["Consumo (frigobar)", brl(consumoPeriodo)], ["Venda de balcão", brl(vendaPeriodo)]], [1], ["Total", brl(diariasPeriodo + consumoPeriodo + vendaPeriodo)])}<p class="fraco">Receita lançada de ${br(inicio)} a ${br(fatFim)}. Recebido ≠ faturado: o faturado só vira dinheiro quando a empresa paga.</p></div></div>`);
@@ -182,7 +197,10 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     const ini = somaPorDiaUtil(inicio), fimB = ult < somaPorDiaUtil(fim) ? ult : somaPorDiaUtil(fim);
     const L = extrato.lancamentos.filter((l) => l.dia >= ini && l.dia <= fimB);
     const bb = (re: RegExp) => soma(L.filter((l) => l.valor > 0 && re.test(l.historico)).map((l) => l.valor));
-    const dh = (fs: string[]) => soma(rec.filter((r) => fs.includes(r.forma)).map((r) => r.valor));
+    // Só o vendido que já teria caído na conta até o último dia do extrato (o banco recebe no dia útil seguinte).
+    const recNoExtrato = rec.filter((r) => somaPorDiaUtil(r.dia) <= fimB);
+    const fimVenda = recNoExtrato.map((r) => r.dia).sort().pop() ?? inicio;
+    const dh = (fs: string[]) => soma(recNoExtrato.filter((r) => fs.includes(r.forma)).map((r) => r.valor));
     const linhas: [string, number, number, string][] = [
       ["Cartão de débito", dh(["DEBITO", "CARTAO_DEBITO"]), bb(/^Cielo Vendas D.bito/), "Cielo deposita no dia útil seguinte, já sem a taxa."],
       ["Cartão de crédito", dh(["CREDITO", "CARTAO_CREDITO"]), bb(/^Cielo (Antecipa|Vendas Cr)/), "Antecipação: cai no dia útil seguinte, com taxa maior."],
@@ -195,7 +213,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     const saidas = new Map<string, number>();
     for (const l of L.filter((x) => x.valor < 0)) { const k = l.historico.replace(/\s+/g, " "); saidas.set(k, (saidas.get(k) ?? 0) + l.valor); }
     const saldos = extrato.meses.map((m) => [br(m.inicio), brl(m.saldoAnterior), brl(m.soma), brl(m.saldoFinal), m.saldoAnterior + m.soma === m.saldoFinal ? pill("OK") : pill("DIVERGENTE")]);
-    return `<h2 class="quebra">Conciliação bancária — BB Acácia</h2><p class="nota">Vendido no DataHotel de ${br(inicio)} a ${br(fim)} × o que entrou na conta de ${br(ini)} a ${br(fimB)} (o banco recebe no dia útil seguinte, já sem as taxas da maquininha). Faturado para empresas fica fora: entra quando a empresa pagar.</p>` +
+    return `<h2 class="quebra">Conciliação bancária: BB Acácia</h2><p class="nota">Vendido no DataHotel de ${br(inicio)} a ${br(fimVenda)} (o extrato do BB disponível vai só até ${br(ult)}) × o que entrou na conta de ${br(ini)} a ${br(fimB)} (o banco recebe no dia útil seguinte, já sem as taxas da maquininha). Faturado para empresas fica fora: entra quando a empresa pagar.</p>` +
       conc +
       (grandes.length ? `<div class="card at"><b>Entradas grandes sem identificação</b><ul>${grandes.map((g) => `<li>${br(g.dia)} · ${brl(g.valor)} · ${esc(g.historico)} ${esc(g.detalhe)}</li>`).join("")}<li><b>O que fazer:</b> confirmar quem pagou (empresa? hóspede adiantado?) e dar baixa no recebimento certo.</li></ul></div>` : "") +
       `<p class="fraco">Para fechar centavo a centavo é preciso o relatório de vendas e recebíveis da Cielo (venda por venda, com taxa e data de crédito).</p>` +
@@ -241,7 +259,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     const mes = HOJE.slice(0, 7), prox = new Date(Date.parse(mes + "-01T12:00:00Z") + 32 * 86_400_000).toISOString().slice(0, 7);
     const cal = (m: string) => rs.map((r) => [`${String(r.dia).padStart(2, "0")}/${m.slice(5)}/${m.slice(0, 4)}`, esc(r.descricao), r.tipoConta === "FIXA" ? "Fixa" : "Variável", esc(r.categoria), brl(r.valorPrevisto)]);
     const total = soma(rs.map((r) => r.valorPrevisto));
-    return `<h2 class="quebra">Contas fixas e variáveis — calendário</h2><p class="nota">Previsão mensal com o valor e o dia de vencimento de setembro (planilha da Direção). Variável = o valor muda com o consumo. Pagar até o dia evita juros: em setembro foram R$ 162,68 de juros por atraso.</p>` +
+    return `<h2 class="quebra">Contas fixas e variáveis: calendário</h2><p class="nota">Previsão mensal com o valor e o dia de vencimento de setembro (planilha da Direção). Variável = o valor muda com o consumo. Pagar até o dia evita juros: em setembro foram R$ 162,68 de juros por atraso.</p>` +
       `<h2>${mes.split("-").reverse().join("/")}</h2>` + tabela(["Vencimento", "Conta", "Tipo", "Categoria", "Previsto"], cal(mes), [4], ["Total", "", "", "", brl(total)]) +
       `<h2>${prox.split("-").reverse().join("/")}</h2>` + tabela(["Vencimento", "Conta", "Tipo", "Categoria", "Previsto"], cal(prox), [4], ["Total", "", "", "", brl(total)]);
   }
@@ -263,12 +281,11 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
   }
 
   // ------------------------------------------------------------------ empresa de cada reserva e previsão de recebimento
-  const empresaDe = texto("reservasEmpresa") ? lerReservasPorEmpresa(texto("reservasEmpresa")!) : null;
   function secaoPrevisao(): string {
     // Previsão usa a exportação de reservas mais recente (a agrupada por empresa, quando houver).
     const tRes = texto("reservasEmpresa");
     const resAtual = tRes ? reservasDeLinhas(lerRelatorioReservasDataHotel(tRes)?.linhas ?? []).filter((r) => !/cancel/i.test(r.situacao)) : res;
-    if (tRes) for (const l of lerRelatorioReservasDataHotel(tRes)?.linhas ?? []) if (!nomeDe.has(l.codigo ?? "")) nomeDe.set(l.codigo ?? "", titulo((l.hospede ?? "").trim().split(/\s+/).slice(0, 2).join(" ")));
+    if (tRes) for (const l of lerRelatorioReservasDataHotel(tRes)?.linhas ?? []) if (!nomeDe.has(l.codigo ?? "")) nomeDe.set(l.codigo ?? "", nomeCurto(l.hospede ?? ""));
     const abertas = resAtual.filter((r) => r.checkout >= HOJE && !/checked-out/i.test(r.situacao))
       .map((r) => ({ r, previsto: Math.max(r.vrTotal, r.diariaLancada + r.consumo) - r.recebido })).filter((x) => x.previsto > 0)
       .sort((a, b) => a.r.checkout.localeCompare(b.r.checkout));
@@ -291,7 +308,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     secaoContas() +
     secaoReceber() +
     secaoRecorrentes() +
-    `<h2 class="quebra">Fechamentos de caixa</h2><p class="nota">O que cada caixa da recepção fechou e mandou para a conta, por forma.</p>` +
+    `<h2 class="quebra">Fechamentos de caixa</h2><p class="nota">O que cada caixa da recepção fechou e mandou para a conta, por forma. <b>Atenção:</b> o último caixa fechado no DataHotel é o de 13/11; o que entrou depois está num caixa ainda aberto.</p>` +
     tabela(["Caixa", "Aberto em", "Fechado em", "Dinheiro", "Pix", "Crédito", "Débito", "Faturar emp.", "Total"], caixas.map((c) => {
       const g = (k: string) => c.formas.get(k) ?? 0;
       return [c.numero, c.abertura.slice(0, 16), c.fechamento ? c.fechamento.slice(0, 16) : "<i>aberto</i>", brl(g("DINHEIRO")), brl(g("PIX")), brl(g("CREDITO") + g("CARTAO_CREDITO")), brl(g("DEBITO") + g("CARTAO_DEBITO")), brl(g("FATURADO")), `<b>${brl(soma([...c.formas.values()]))}</b>`];
@@ -303,7 +320,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
       }), [1, 2, 3, 4, 5, 6], ["Total", ...[["DINHEIRO"], ["PIX"], ["CREDITO", "CARTAO_CREDITO"], ["DEBITO", "CARTAO_DEBITO"], ["FATURADO"]].map((f) => brl(soma(livro.filter((x) => f.includes(x.forma)).map((x) => x.valor)))), brl(soma(livro.map((x) => x.valor)))]) : "") +
     `<h2>Receita lançada por dia</h2><p class="nota">Diárias, consumo e venda de balcão lançados em cada dia (até ${br(fatFim)}).</p>` +
     tabela(["Dia", "Diárias", "Consumo", "Balcão", "Total"], fatDiario.map((f) => [br(f.dia), brl(f.diaria), brl(f.consumo), brl(f.venda), brl(f.total)]), [1, 2, 3, 4], ["Total", brl(diariasPeriodo), brl(consumoPeriodo), brl(vendaPeriodo), brl(soma(fatDiario.map((f) => f.total)))]) +
-    `<h2>Empresas</h2><div class="card"><b>Faturado para empresas sem fatura emitida</b><ul><li>${brl(faturado)} lançados como "Faturar empresa" de ${br(inicio)} a ${br(fim)}.</li><li>Faturas emitidas no DataHotel: nenhuma. Contas a receber lançadas: ${brl(aReceberTotal)}.</li><li><b>O que fazer:</b> ${ACAO.C8}</li></ul></div>` +
+    `<h2>Empresas</h2><div class="card"><b>Faturado para empresas: emitir nota e boleto</b><ul><li>${brl(faturado)} lançados como "Faturar empresa" de ${br(inicio)} a ${br(fim)}, separados por empresa abaixo.</li><li>A nota e o boleto são emitidos fora do DataHotel; depois de emitidos, registre o número e o vencimento em Empresas > Boletos e notas.</li><li><b>O que fazer:</b> ${ACAO.C8}</li></ul></div>` +
     `<p class="nota">Hospedagens lançadas como "Faturar empresa", com a empresa cadastrada na reserva do DataHotel.</p>` +
     tabela(["Data", "Reserva", "Hóspede", "Empresa", "Valor"], rec.filter((r) => r.forma === "FATURADO").sort((a, b) => a.dia.localeCompare(b.dia)).map((r) => [br(r.dia), esc(r.reserva || "—"), esc(titulo((r.reserva && nomeDe.get(r.reserva)) || r.pagador || "")), empresaDe ? (empresaDe.get(r.reserva) ? `<b>${esc(empresaDe.get(r.reserva)!)}</b>` : '<span style="color:#b42318">sem empresa na reserva</span>') : "—", brl(r.valor)]), [4], ["Total", "", "", "", brl(faturado)]) +
     (empresaDe ? (() => { const g = new Map<string, number>(); for (const r of rec.filter((x) => x.forma === "FATURADO")) { const e = empresaDe.get(r.reserva) || "Sem empresa na reserva (corrigir no DataHotel)"; g.set(e, (g.get(e) ?? 0) + r.valor); }
@@ -336,7 +353,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     }), [4, 5, 6, 7], ["", "Total", "", "", brl(soma(hospedagens.map((r) => r.diariaLancada))), brl(soma(hospedagens.map((r) => r.consumo))), brl(soma(hospedagens.map((r) => r.recebido))), brl(soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido)))]) +
   `<p class="fraco">Saldo total = a receber ${brl(pendente)} menos pago a mais ${brl(soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido).filter((s) => s < 0)).toString().startsWith("-") ? -soma(hospedagens.map((r) => r.diariaLancada + r.consumo - r.recebido).filter((s) => s < 0)) : 0)} (hóspede que pagou adiantado e segue hospedado).</p>` +
     `<p class="fraco">Valores do extrato de cada reserva no DataHotel (a estadia inteira, mesmo quando começa antes ou termina depois do período).</p>` +
-    `<h2>Frigobar e balcão — mais vendidos</h2>` + (prods.length ? tabela(["Produto", "Qtde.", "Custo", "Venda", "Margem"], prods.slice(0, 12).map(([n, p]) => [esc(titulo(n)), String(p.qtd), brl(p.custo), brl(p.venda), pct(p.venda - p.custo, p.venda)]), [1, 2, 3, 4],
+    `<h2>Frigobar e balcão: mais vendidos</h2>` + (prods.length ? tabela(["Produto", "Qtde.", "Custo", "Venda", "Margem"], prods.slice(0, 12).map(([n, p]) => [esc(titulo(n)), String(p.qtd), brl(p.custo), brl(p.venda), pct(p.venda - p.custo, p.venda)]), [1, 2, 3, 4],
       ["Total", String(soma(prods.map(([, p]) => p.qtd))), brl(soma(prods.map(([, p]) => p.custo))), brl(soma(prods.map(([, p]) => p.venda))), pct(soma(prods.map(([, p]) => p.venda - p.custo)), soma(prods.map(([, p]) => p.venda)))]) : "<p>Sem vendas no período.</p>") +
     `<p class="fraco">Consumo dos quartos + venda de balcão, até ${br(fatFim)}.</p>` +
     (negativos.length ? `<h2>Estoque com saldo negativo</h2><div class="card at"><b>${negativos.length} itens com estoque abaixo de zero</b><ul><li><b>O que fazer:</b> ${ACAO.C14}</li></ul></div>` +
@@ -366,7 +383,7 @@ export function gerarRelatorios(o: { texto: (f: Fonte) => string | null; conf: C
     ["Fluxo de caixa realizado × previsto", S.parcial, "Realizado: Relatório 3 (recebido por dia). Previsto depende das contas a pagar e a receber lançadas."],
     ["Conferência e divergências do fechamento", S.ok, "Relatório 2 · tudo o que bate, divergências e pontos de atenção com o que fazer."],
     ["Funcionários, ponto, banco de horas e diárias", ex && ex.folha.length ? S.parcial : S.sem, ex && ex.folha.length ? "Relatório 4 · folha do mês com salário, produtividade, ticket, horas extras, noturnas, atrasos e faltas. Falta: admissão, agência/conta e o saldo do banco de horas (EZPoint)." : "Não vêm do DataHotel; dependem do cadastro e do ponto lançados no Hotel 360."],
-    ["Fechamento do mês", S.parcial, "Novembro ainda está em andamento; os relatórios cobrem de 26/10 até hoje."],
+    ["Fechamento do mês", S.parcial, fim < HOJE ? `Relatórios de ${br(inicio)} a ${br(fim)}. Falta a Direção fechar o caixa do DataHotel (aberto desde 13/11) e aprovar o mês no Hotel 360.` : "O mês ainda está em andamento."],
   ];
   const p5 = pagina("Itens pedidos pela Direção", "onde está cada item e o que ainda falta",
     kpis([["No relatório", String(ITENS.filter((i) => i[1] === S.ok).length), "itens completos", "ok"], ["Parcial", String(ITENS.filter((i) => i[1] === S.parcial).length), "dado incompleto na origem"], ["Sem dado", String(ITENS.filter((i) => i[1] === S.sem).length), "precisa ser lançado", "alerta"]], "tres") +
