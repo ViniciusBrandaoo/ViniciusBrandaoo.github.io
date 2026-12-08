@@ -76,7 +76,7 @@ const SCRIPTS = [
 // aplicação inteira (átomo incluído) até a fonte do Google terminar de
 // baixar. Com o texto renderizando na hora com a fonte do sistema
 // (display=swap) e trocando depois, nada mais espera a fonte chegar.
-const URL_FONTES = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";
+const URL_FONTES = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Montserrat:wght@500;600&display=swap";
 const FONTES = `<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="${URL_FONTES}" onload="this.onload=null;this.rel='stylesheet'">

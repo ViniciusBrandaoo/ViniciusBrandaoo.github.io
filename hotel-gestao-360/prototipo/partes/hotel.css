@@ -731,3 +731,60 @@ td.zero { color: var(--tinta-fraca); opacity: .55; }
 .pasta-abas button:hover { color: var(--tinta); }
 .pasta-abas button[aria-current="page"] { color: var(--tinta); font-weight: 600; border-bottom-color: #9CCB8F; }
 @media print { .pasta-abas { display: none !important; } }
+
+/* ---------------------------------------------------------------- telas no acabamento do Gestão 360 (08/12/2026)
+   Cópia do painel do Gestão (números em faixa aberta, blocos sem cartão, títulos Montserrat), nas cores do Acácia. */
+@media screen {
+  body .conteudo .cabecalho { border-bottom: 1px solid var(--borda); padding-bottom: 16px; margin-bottom: 22px; }
+  body .conteudo .cabecalho h1, body .tela-dashboard .cabecalho h1 {
+    font-family: Montserrat, Manrope, system-ui, sans-serif; font-weight: 500; text-transform: uppercase;
+    font-size: clamp(22px, 1.9vw, 26px); letter-spacing: -.005em; line-height: 1.1;
+  }
+  body .conteudo .pagina-grupo { font-family: Montserrat, Manrope, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .16em; color: var(--tinta-fraca); }
+  body .conteudo .painel h2, body .conteudo .gd-l3 h2 {
+    font-family: Montserrat, Manrope, sans-serif; font-size: 12px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--tinta);
+  }
+
+  /* Linha de números: faixa aberta, sem cartão. */
+  body .gd-l1 { gap: 0; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+  body .gd-l1 > .gd-card {
+    background: transparent; border: 0; border-left: 1px solid var(--borda); border-radius: 0;
+    box-shadow: none; padding: 18px 26px; animation: none;
+  }
+  body .gd-l1 > .gd-card:first-child { border-left: 0; padding-left: 0; }
+  body .gd-l1 > .gd-card:hover { transform: none; box-shadow: none; border-color: var(--borda); background: transparent; }
+  body .gd-l1 > .gd-card:hover .gd-valor { color: #3F7A3A; }
+  body .gd-rot { font-family: Montserrat, Manrope, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-fraca); }
+  body .conteudo .gd-valor, body .conteudo .gd-anel b { font-family: Montserrat, Manrope, sans-serif; font-weight: 500; letter-spacing: -.01em; }
+  body .conteudo .gd-heroi .gd-valor { font-size: 28px; }
+  :root:not([data-theme="dark"]) body .gd-anel circle { stroke: #E6E8E1; }
+  body .gd-pilha .t0 { background: #171A16; }
+
+  /* Atalhos: linha fina, sem sombra. */
+  body .gd .dash-atalho { background: transparent; box-shadow: none; border-color: var(--borda); }
+  body .gd .dash-atalho:hover { transform: none; box-shadow: none; border-color: var(--tinta); background: var(--superficie); }
+
+  /* Blocos de baixo: abertos, uma linha em cima, mais ar entre eles. */
+  body .gd-l3 { gap: 8px 40px; }
+  body .gd-l3 > * {
+    background: transparent; border: 0; border-top: 1px solid var(--borda); border-radius: 0;
+    box-shadow: none; padding: 14px 0 6px; animation: none;
+  }
+  body .gd-l3 > *:hover { box-shadow: none; border-color: var(--borda); }
+}
+@media screen {
+  /* "Visão geral" em cima de "Visão geral": fica só o título. */
+  body .tela-dashboard .pagina-grupo { display: none; }
+  /* Números do topo das outras telas (Folha, Fechamento...) na mesma faixa aberta do painel. */
+  body .conteudo .grade-kpi { gap: 0; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+  body .conteudo .grade-kpi > .kpi {
+    background: transparent; border: 0; border-left: 1px solid var(--borda); border-radius: 0;
+    box-shadow: none; padding: 16px 24px;
+  }
+  body .conteudo .grade-kpi > .kpi:first-child { border-left: 0; padding-left: 0; }
+  body .conteudo .grade-kpi > .kpi:hover { transform: none; box-shadow: none; background: transparent; }
+  body .conteudo .grade-kpi .kpi-rotulo { font-family: Montserrat, Manrope, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  body .conteudo .grade-kpi .kpi-valor { font-family: Montserrat, Manrope, sans-serif; font-weight: 500; letter-spacing: -.01em; }
+}
+
