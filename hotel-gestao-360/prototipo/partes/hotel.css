@@ -788,3 +788,370 @@ td.zero { color: var(--tinta-fraca); opacity: .55; }
   body .conteudo .grade-kpi .kpi-valor { font-family: Montserrat, Manrope, sans-serif; font-weight: 500; letter-spacing: -.01em; }
 }
 
+
+/* ================================================================ acabamento do Gestão 360, seções gerais (08/12/2026)
+   Copiado de leibniz-gestao-360/prototipo/partes/minimal.css; azul e dourado trocados pelas cores do Acácia. */
+/* ---------------------------------------------------------------- acabamento leve, sistema todo (2026-12-04)
+   Pedido: "pente fino em todas", menos peso para os olhos. O que pesava em quase toda tela:
+   cabeçalho de tabela em caixa alta, negrito e com fundo; números em negrito; filtro ativo em azul
+   cheio; campos com borda escura; cartões com borda forte. Só tela (a impressão tem o próprio CSS). */
+@media screen {
+  body .conteudo th {
+    text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500;
+    color: var(--tinta-fraca); background: var(--superficie); /* opaco: cabeçalhos fixos (sticky) não podem deixar ver o que rola por baixo */
+    border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, transparent);
+  }
+  body .conteudo td { border-bottom-color: color-mix(in srgb, var(--borda) 45%, transparent); }
+  body .conteudo tr:last-child > td { border-bottom-color: transparent; }
+
+  body .conteudo .painel, body .conteudo .tela-dashboard .kpi {
+    border-color: color-mix(in srgb, var(--borda) 65%, transparent); box-shadow: none;
+  }
+  body .conteudo .painel h2 { font-weight: 600; }
+  body .conteudo .kpi-valor, body .conteudo .resumo-item dd { font-weight: 500; letter-spacing: -.02em; }
+  body .conteudo .kpi-rotulo, body .conteudo .resumo-item dt { font-weight: 500; color: var(--tinta-fraca); }
+
+  /* Filtro ativo: fundo claro com contorno, não bloco azul-escuro. */
+  body .conteudo .fa-chip.on, body .conteudo .fa-barra .fa-chip.on {
+    background: var(--superficie); color: var(--titulo);
+    border-color: color-mix(in srgb, var(--titulo) 22%, transparent);
+    box-shadow: 0 1px 2px rgba(20, 37, 62, .06);
+  }
+  body .conteudo .fa-chip.on b { color: var(--titulo); }
+
+  /* Campos de busca e seletores: contorno fino e claro. */
+  body .conteudo input[type="search"], body .conteudo input[type="text"], body .conteudo input[type="date"],
+  body .conteudo select, body .conteudo .seletor-campo {
+    border-color: color-mix(in srgb, var(--borda) 95%, transparent);
+    box-shadow: none;
+  }
+  body .conteudo .lista-busca input { background: var(--superficie); }
+  body .conteudo .lista-busca label span { font-weight: 500; text-transform: none; letter-spacing: 0; }
+}
+
+/* Férias com mais respiro e menos coisa no topo. */
+.fa-barra-ferias{margin-bottom:34px}
+.fe-resumo{gap:0 64px;padding:0 0 36px}
+.fe-resumo>div{cursor:default}
+.fe-resumo b{font-size:24px;font-weight:500}
+.fe-resumo span{font-size:12px;margin-top:2px}
+.fe-barra{margin-bottom:24px}
+.fe-ref{margin-bottom:26px}
+.fe-titulo{margin:10px 0 12px}
+.fe-rodape{margin:28px 0 0;text-align:right}
+.fe-rodape .fe-importar{background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--tinta-fraca);cursor:pointer}
+.fe-rodape .fe-importar:hover{color:var(--titulo);text-decoration:underline;text-underline-offset:3px}
+.fe-tabela td.fe-acao{min-width:0;white-space:nowrap}
+.fe-tabela td.fe-acao small.fe-obs{white-space:normal;max-width:260px}
+
+/* Folha: nome numa linha só (quebrava em três). */
+.folha-tabela td:first-child{min-width:190px}
+.folha-tabela th,.folha-tabela td{padding-left:14px!important;padding-right:14px!important}
+.folha-tabela td .secundario.num{font-size:11.5px;color:var(--tinta-fraca);margin-top:3px;line-height:1.45;white-space:nowrap}
+
+/* Lista de faltas mais leve: datas finas, uma linha de texto, divisórias claras. */
+.fa-lista{border-color:color-mix(in srgb,var(--borda) 65%,transparent)}
+.fa-lista li{border-top-color:color-mix(in srgb,var(--borda) 45%,transparent)}
+.fa-item{padding-top:15px;padding-bottom:15px;gap:22px}
+.fa-data b{font-size:14px;font-weight:500;color:var(--tinta-media)}
+.fa-data small{font-size:11.5px}
+.fa-pessoa b{font-weight:500;color:var(--titulo)}
+.fa-pessoa small{font-size:11.5px}
+.fa-tipo{font-size:13px;color:var(--tinta-media)}
+.fa-detalhe{display:block;font-size:12.5px;color:var(--tinta-fraca)}
+
+/* Menu lateral mais perto do Gestor 360: letra maior, mais ar, rodapé com nome, cargo e Sair. */
+.lateral-sair { display: none; }
+@media (min-width: 981px) {
+  .lateral .nav { gap: 3px; }
+  .lateral .nav .nav-item { font-size: 14.5px; min-height: 42px; padding: 10px 12px; }
+  .lateral .nav .nav-item svg { width: 19px; height: 19px; }
+  .lateral-marca b { font-size: 12.5px; }
+  .lateral-marca span { font-size: 13px; }
+  .lateral .lateral-logo { margin-bottom: 22px; }
+  .lateral .lateral-extra { padding-top: 14px; margin-top: auto; }
+  .lateral .lateral-extra .nav-item { font-size: 13.5px; min-height: 36px; }
+  .lateral .avatar { display: none; }
+  .lateral .avatar-botao { margin-top: 14px; padding: 14px 12px 2px; gap: 0; }
+  .lateral .avatar-botao .dica { font-size: 13.5px; }
+  .lateral .dica-perfil { font-size: 12.5px; margin-top: 4px; }
+  .lateral-sair {
+    display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; cursor: pointer;
+    padding: 10px 12px 4px; font: inherit; font-size: 13px; color: #8f9aa8; text-align: left;
+  }
+  .lateral-sair:hover { color: #fff; }
+}
+
+/* ---------------------------------------------------------------- escala de títulos (2026-12-04)
+   Pedido: títulos e números estavam enormes perto do Gestor 360. Mesma régua do Gestor:
+   título da página 24px peso 500; título de seção 14px; números de destaque 22 a 30px, peso 500. */
+@media screen {
+  body .conteudo .cabecalho h1, body .conteudo > .cabecalho h1, body .tela-dashboard .cabecalho h1 {
+    font-size: 24px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2;
+  }
+  body .conteudo .cabecalho p { font-size: 13px; }
+  body .conteudo h2, body .conteudo .painel h2 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+  body .conteudo h3 { font-size: 13.5px; font-weight: 600; }
+  body .conteudo .gd-valor { font-size: 24px; font-weight: 500; letter-spacing: -.015em; }
+  body .conteudo .gd-heroi .gd-valor { font-size: 30px; }
+  body .conteudo .gd-anel b { font-size: 20px; font-weight: 500; }
+  body .conteudo .kpi-valor, body .conteudo .tela-dashboard .kpi-valor, body .conteudo .kpi.hero .kpi-valor { font-size: 22px; font-weight: 500; }
+  body .conteudo .resumo-item dd, body .conteudo .resumo-item dd.num { font-size: 18px; font-weight: 500; }
+  body .conteudo .fe-resumo b { font-size: 20px; }
+}
+
+/* ---------------------------------------------------------------- passe Impeccable (2026-12-04)
+   Pedido: "parar de deixar com cara de IA". Achados da varredura tela por tela:
+   rótulo acima do título, texto funcional abaixo de 11px, barra colorida grossa à esquerda das
+   prioridades, título fluido (clamp), seleção/foco/rolagem com o padrão do navegador. */
+
+/* Superfícies do navegador na cor da casa. */
+::selection { background: rgba(226, 174, 51, .32); color: var(--tinta); }
+input, textarea, [contenteditable] { caret-color: var(--marinho); }
+html { scrollbar-color: #cfc7b8 transparent; }
+.lateral { scrollbar-color: #ffffff1f transparent; }
+:focus-visible { outline: 2px solid var(--marinho); outline-offset: 2px; }
+.lateral :focus-visible { outline-color: var(--dourado); }
+a { text-underline-offset: 3px; }
+table, .num, .kpi-valor, .gd-valor, dd { font-variant-numeric: tabular-nums; }
+
+@media screen {
+  /* Título fixo, sem escala fluida: produto, não página de venda. */
+  body .conteudo .cabecalho h1, body .tela-dashboard .cabecalho h1 { font-size: 24px; }
+  body .conteudo .pagina-grupo { display: none; }
+
+  /* Piso de 11px para texto que se lê. */
+  body .conteudo .gd-rot, body .conteudo .grade-kpi .kpi-rotulo, body .conteudo .cat-valores dt { font-size: 11px; }
+  body .conteudo .dash-atalho small, body .conteudo .painel-topo .contexto, body .conteudo .gd-l3 header small { font-size: 11.5px; }
+  body .conteudo .resumo-item dt { font-size: 11.5px; }
+  body .conteudo .lista-busca label span { font-size: 11.5px; }
+
+  /* Ícones de seta desenhados: discretos, andam no passar do mouse. */
+  body .conteudo .gd-seta, body .conteudo .dash-atalho > span:last-child, body .conteudo .gd-prio em,
+  body .conteudo .alerta .seta, body .conteudo .dash-indicadores button > span:last-child { display: inline-flex; align-items: center; color: var(--tinta-fraca); }
+  body .conteudo .gd-seta { top: 20px; right: 22px; }
+
+  /* Próximo prazo: só o número, alinhado com os vizinhos. */
+  body .conteudo .gd-l1 > .gd-anel-card { align-items: flex-start; text-align: left; }
+  body .conteudo .gd-anel-card .gd-valor { color: var(--titulo); }
+
+  /* Prioridades: ponto de cor em vez de barra grossa à esquerda. */
+  body .conteudo .gd-prio li button { grid-template-columns: 8px 1fr auto; }
+  body .conteudo .gd-prio li button > i { align-self: start; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+
+  /* Dica da barra da folha: sombra curta, não halo largo. */
+  body .conteudo .gd-dica { box-shadow: 0 4px 12px rgba(7, 25, 47, .14); }
+
+  /* Lotação: "sem vínculo" vira um ponto âmbar desenhado. */
+  body .conteudo .lot-prof .sem-vinculo { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ambar); margin-left: 6px; vertical-align: middle; }
+}
+/* Login: entrelinha de letra sem esmagar, nome do módulo legível no celular, sombra mais curta nos flutuantes. */
+.acesso-tese { letter-spacing: -.03em; }
+@media (max-width: 980px) { .marca-modulo { font-size: 11px; } }
+:root { --sombra-3: 0 12px 32px rgba(7, 25, 47, .12); }
+@media screen and (max-width: 980px) {
+  /* Celular: os números empilham; cada um separado por uma linha fina em cima, sem recuo. */
+  body .gd-l1 { border-top: 0; }
+  body .gd-l1 > .gd-card, body .gd-l1 > .gd-card:first-child { border-left: 0; border-top: 1px solid var(--borda); padding: 16px 0; }
+  body .gd-l1 > .gd-card:first-child { border-top: 0; padding-top: 4px; }
+  body .conteudo .grade-kpi > .kpi { padding: 16px 10px; min-height: 0; }
+}
+/* Login sem os halos de gradiente (marca de tela gerada) e lembrete da competência sem pulsar:
+   o ponto já diz que há algo pendente, piscar para sempre não acrescenta. */
+.acesso { background: var(--papel); }
+.lembrete-competencia .ponto { animation: none; }
+
+/* ---------------------------------------------------------------- proporções da Visão geral (2026-12-04)
+   Mais ar antes dos blocos de baixo; datas dos prazos na linha do título (não no meio de duas
+   linhas); trilho da folha por lotação visível no papel; ritmo igual nas três colunas. */
+@media screen {
+  body .gd-l3 { margin-top: 14px; grid-template-columns: 1.35fr 1fr 1fr; }
+  body .gd-l3 header { margin-bottom: 14px; }
+  body .gd-prazos li { align-items: start; padding: 10px 0; }
+  body .gd-prazos li > i { margin-top: 4px; }
+  body .gd-prazos em { line-height: 1.4; padding-top: 1px; }
+  body .gd-prazos ol::before { top: 14px; bottom: 14px; }
+  body .gd-rank li { padding: 10px 0; }
+  body .gd-rank li small { display: block; margin-top: 5px; }
+  body .gd-trilho { height: 4px; border-radius: 4px; background: var(--borda); margin-top: 8px; }
+  body .gd-trilho i { border-radius: 4px; background: var(--marinho); }
+  body .gd-prio li button { padding: 12px 4px; align-items: start; }
+  body .gd-prio li button > em { margin-top: 2px; }
+  body .tela-dashboard .dash-config { margin-top: 32px; }
+}
+
+.acesso-esqueci{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--tinta-media);text-align:center}
+
+/* Atalhos da Visão geral: nome numa linha só; a seta sai (o cartão inteiro já é o botão). */
+@media screen {
+  body .gd .dash-atalhos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  body .gd .dash-atalho { gap: 10px; padding: 14px 14px; min-width: 0; }
+  body .gd .dash-atalho > span:last-child { display: none; }
+  body .gd .dash-atalho > span { min-width: 0; }
+  body .gd .dash-atalho strong, body .gd .dash-atalho small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Busca da barra de ferramentas: ocupa o espaço que sobra, o texto de exemplo nunca corta. */
+@media screen and (min-width: 721px) {
+  body .barra-ferramentas > input[type="search"] { flex: 1 1 220px; min-width: 220px; max-width: 340px; }
+}
+
+/* Visão geral mais leve: menos altura nos cartões e atalhos de uma linha só. */
+.gd{gap:12px}
+.gd-l1{gap:12px}
+.gd-l1>.gd-card{padding:16px 20px}
+.gd-rot{font-size:12px;font-weight:500;letter-spacing:.02em}
+.gd-valor{margin:6px 0 4px;font-size:clamp(24px,2.2vw,30px);font-weight:600}
+.gd-heroi .gd-valor{font-size:clamp(26px,2.5vw,34px)}
+.gd-pilha{padding-top:12px;height:5px}
+.gd .dash-atalhos{gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.gd .dash-atalho{padding:10px 14px;gap:10px;border-radius:9px}
+.gd .dash-atalho strong{font-weight:500}
+.gd .dash-atalho svg{opacity:.6}
+.gd-l3{gap:12px}
+.gd-l3>.gd-card{padding:16px 20px}
+/* Visão geral: uma linha só entre o título e os cartões. */
+.tela-dashboard.gd .cabecalho{border-bottom:0;padding-bottom:0;margin-bottom:6px;align-items:center}
+/* Rodapé da barra: só a engrenagem, sem o bloco de nome e o Sair soltos. */
+.capsula-popover .capsula-popover-fraco{font-size:12px;opacity:.7}
+
+/* Barra lateral no mesmo acabamento do Gestor 360: Manrope, ícones Lucide, texto regular e ativo em branco. */
+.lateral button,.lateral .nav-item .dica{font-family:inherit}
+.lateral #nav .nav-item svg,.lateral #btn-config svg{width:17px;height:17px}
+.lateral #nav .nav-item .dica{font-size:13.5px;font-weight:400;letter-spacing:0}
+.lateral #nav .nav-item[aria-current="true"] .dica{font-weight:600}
+.lateral #nav .nav-item[aria-current="true"] svg{color:var(--dourado,#E3B93F)}
+
+/* Nome e cargo de quem está logado, sem caixa nem botão. */
+.lateral-quem{display:none}
+body.lateral-expandida .lateral .lateral-quem{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:10px 12px 2px;border-top:1px solid #ffffff12}
+.lateral-quem b{font-size:13px;font-weight:600;color:#fff;line-height:1.3}
+.lateral-quem span{font-size:12px;color:#93a0ae}
+
+/* Barras de busca: borda neutra, foco em marinho com halo dourado leve (sem o azul). */
+.busca .lupa{left:13px;width:15px;height:15px;color:var(--tinta-fraca);pointer-events:none}
+.busca input,input[type="search"]{border:1px solid var(--borda);border-radius:9px;background:var(--superficie);transition:border-color .15s,box-shadow .15s,background .15s}
+.busca input{padding-left:38px}
+.busca input:hover,input[type="search"]:hover{background:var(--superficie);border-color:color-mix(in srgb,var(--borda) 60%,var(--titulo) 25%)}
+.busca input:focus,.busca input:focus-visible,input[type="search"]:focus,input[type="search"]:focus-visible{outline:none;background:var(--superficie);border-color:color-mix(in srgb,var(--titulo) 55%,var(--borda));box-shadow:0 0 0 3px color-mix(in srgb,var(--dourado,#E3B93F) 22%,transparent)}
+.busca input:focus ~ .lupa,.busca:focus-within .lupa{color:var(--titulo)}
+
+/* Campos, filtros e seletores com o mesmo acabamento das buscas: borda neutra,
+   foco em marinho com halo dourado leve, seta fina em vez do triângulo. */
+.conteudo input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.conteudo select,.conteudo textarea,.seletor-campo,
+.modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.modal select,.modal textarea{transition:border-color .15s,box-shadow .15s,background .15s}
+.conteudo input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,
+.conteudo select:hover,.conteudo textarea:hover,.seletor-campo:hover,
+.modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,
+.modal select:hover,.modal textarea:hover{border-color:color-mix(in srgb,var(--borda) 60%,var(--titulo) 25%)}
+.conteudo input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
+.conteudo select:focus,.conteudo textarea:focus,.seletor-campo:focus,.seletor-campo:focus-visible,.seletor-campo[aria-expanded="true"],
+.modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
+.modal select:focus,.modal textarea:focus,.seletor-busca:focus{outline:none;border-color:color-mix(in srgb,var(--titulo) 55%,var(--borda));box-shadow:0 0 0 3px color-mix(in srgb,var(--dourado,#E3B93F) 22%,transparent)}
+.competencia-topo .seletor-campo:focus,.competencia-topo .seletor-campo[aria-expanded="true"]{border-color:transparent;box-shadow:none}
+.seletor-seta{width:7px;height:7px;border:0;border-right:1.6px solid var(--tinta-fraca);border-bottom:1.6px solid var(--tinta-fraca);transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.seletor-campo[aria-expanded="true"] .seletor-seta{transform:translateY(1px) rotate(-135deg)}
+.seletor-painel{border-color:color-mix(in srgb,var(--borda) 80%,transparent);border-radius:10px}
+.seletor-busca{background:var(--superficie);outline:none}
+
+/* Botões no acabamento do Gestor 360: secundário de contorno leve, primário marinho
+   que fica dourado ao passar, foco com o mesmo halo dos campos. */
+body .botao{border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;letter-spacing:.01em;box-shadow:none;
+  background:transparent;border:1px solid #cfc7b8;color:var(--titulo);
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .08s}
+body .botao:hover:not([disabled]){background:var(--superficie);border-color:var(--titulo)}
+body .botao:active:not([disabled]){transform:translateY(1px)}
+body .botao:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--dourado,#E3B93F) 28%,transparent)}
+body .botao.primario{background:var(--marinho);border-color:var(--marinho);color:#fffefa;filter:none}
+body .botao.primario:hover:not([disabled]){background:var(--dourado,#E3B93F);border-color:var(--dourado,#E3B93F);color:#171A16}
+body .botao.perigo{background:transparent;border-color:color-mix(in srgb,var(--vermelho) 55%,transparent);color:var(--vermelho)}
+body .botao.perigo:hover:not([disabled]){background:var(--vermelho-fundo);border-color:var(--vermelho)}
+body .botao.miudo{padding:6px 12px;font-size:12px}
+body .botao.discreto{border-color:transparent;background:transparent;color:var(--titulo);padding:4px 2px;font-weight:600}
+body .botao.discreto:hover:not([disabled]){background:transparent;text-decoration:underline;text-decoration-color:var(--dourado,#E3B93F);text-underline-offset:3px}
+body .lateral .botao,body .tela-login .botao{letter-spacing:normal}
+:root[data-theme="dark"] body .botao{border-color:var(--borda-forte)}
+:root[data-theme="dark"] body .botao:hover:not([disabled]){border-color:var(--tinta-fraca)}
+
+/* Visão geral: três cartões iguais em cima; prazos e lotação em colunas alinhadas. */
+.gd-l1{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gd-l1>.gd-prazo-card{cursor:default}
+.gd-l3 header{margin-bottom:8px}
+.gd-prazos li{grid-template-columns:11px minmax(0,1fr) 42px 72px;gap:10px}
+.gd-prazos li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-prazos li small{text-align:right;font-variant-numeric:tabular-nums}
+.gd-prazos li em{text-align:right}
+.gd-rank-cab,.gd-rank li{display:grid;grid-template-columns:minmax(0,1fr) 56px 82px;gap:10px;align-items:baseline}
+.gd-rank-cab{padding:0 0 6px;border-bottom:1px solid var(--borda);font-size:var(--t-0);color:var(--tinta-fraca)}
+.gd-rank-cab span,.gd-rank li small,.gd-rank li em{text-align:right}
+.gd-rank li{padding:8px 0;font-size:var(--t-1)}
+.gd-rank li+li{border-top:1px solid color-mix(in srgb,var(--borda) 60%,transparent)}
+.gd-rank li small{font-size:var(--t-1);color:var(--tinta-media);font-variant-numeric:tabular-nums}
+.gd-rank li em{font-variant-numeric:tabular-nums;font-weight:600}
+.gd-rank li.gd-rank-resto b,.gd-rank li.gd-rank-resto em{color:var(--tinta-media);font-weight:500}
+@media (max-width:1100px){.gd-l1{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.gd-l1{grid-template-columns:1fr}}
+.gd-l3{grid-template-columns:1.25fr 1fr 1fr}
+.gd-prazos li{grid-template-columns:11px minmax(0,1fr) 38px 66px;gap:8px}
+.gd-prazos li b,.gd-rank b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+.gd-rank-cab,.gd-rank li{grid-template-columns:minmax(0,1fr) 52px 76px;gap:8px}
+
+/* Visão geral: três painéis com gráfico. Cores validadas (CVD) para claro e escuro. */
+.gd{--gd-s1:#3F7A3A;--gd-s2:#E3B93F}
+:root[data-theme="dark"] .gd{--gd-s1:#9CCB8F;--gd-s2:#C9A23A}
+.gd-l1{align-items:stretch}
+.gd-l1>.gd-painel{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:0}
+.gd-painel .gd-valor{margin:8px 0 2px}
+.gd-painel .gd-sub{margin-bottom:16px}
+.gd-barra2{display:flex;gap:2px;height:8px;width:100%}
+.gd-barra2 i{display:block;min-width:4px;border-radius:4px}
+.gd-barra2 .s1,.gd-legenda .s1{background:var(--gd-s1)}
+.gd-barra2 .s2,.gd-legenda .s2{background:var(--gd-s2)}
+.gd-legenda{margin:10px 0 0;display:grid;gap:6px}
+.gd-legenda>div,.gd-linhas>div{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:baseline;font-size:var(--t-1)}
+.gd-legenda dt{display:flex;align-items:center;gap:8px;color:var(--tinta)}
+.gd-legenda dt i{width:9px;height:9px;border-radius:3px;flex:none}
+.gd-legenda dd,.gd-linhas dd{margin:0;text-align:right;color:var(--tinta);font-variant-numeric:tabular-nums}
+.gd-legenda .gd-pct{color:var(--tinta-fraca)}
+.gd-linhas{margin:auto 0 0;padding-top:12px;display:grid;gap:6px}
+.gd-legenda+.gd-linhas,.gd-tipos+.gd-linhas{margin-top:14px;border-top:1px solid var(--borda)}
+.gd-linhas>div{grid-template-columns:minmax(0,1fr) auto}
+.gd-linhas dt{color:var(--tinta-media)}
+.gd-tipos{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.gd-tipos li{display:grid;grid-template-columns:auto minmax(40px,1fr) 26px;gap:10px;align-items:center;font-size:var(--t-1);color:var(--tinta)}
+.gd-tipos li>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-tipo-trilho{display:block;height:6px;border-radius:4px;background:var(--superficie-alt)}
+.gd-tipo-trilho i{display:block;height:100%;border-radius:4px;background:var(--gd-s1)}
+.gd-tipos b{text-align:right;font-weight:600;color:var(--titulo);font-variant-numeric:tabular-nums}
+.gd-aprov:not(.tem) .gd-valor{color:var(--tinta-fraca)}
+.gd-tempo{position:relative;height:30px;margin:0 6px 6px}
+.gd-tempo-trilho,.gd-tempo-feito{position:absolute;left:0;top:7px;height:4px;border-radius:4px}
+.gd-tempo-trilho{right:0;background:var(--superficie-alt)}
+.gd-tempo-feito{background:color-mix(in srgb,var(--gd-s1) 35%,transparent)}
+.gd-tempo i{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--superficie);border:2px solid var(--gd-s1);box-sizing:border-box}
+.gd-tempo i.proximo{background:var(--gd-s2);border-color:var(--gd-s2);box-shadow:0 0 0 3px var(--superficie)}
+.gd-tempo i.passou{border-color:var(--borda-forte)}
+.gd-tempo-hoje{position:absolute;top:0;width:2px;height:18px;margin-left:-1px;border-radius:2px;background:var(--titulo)}
+.gd-tempo-ini,.gd-tempo-fim{position:absolute;top:19px;font-size:10.5px;color:var(--tinta-fraca);font-variant-numeric:tabular-nums}
+.gd-tempo-ini{left:-3px}.gd-tempo-fim{right:-6px}
+.gd-pz{list-style:none;margin:auto 0 0;padding:10px 0 0;border-top:1px solid var(--borda);display:grid;gap:6px}
+.gd-pz li{display:grid;grid-template-columns:minmax(0,1fr) 40px 64px;gap:10px;align-items:baseline;font-size:var(--t-1);color:var(--tinta)}
+.gd-pz li .num{text-align:right;color:var(--tinta-media);font-variant-numeric:tabular-nums}
+.gd-pz li em{font-style:normal;text-align:right;color:var(--tinta-media)}
+.gd-pz li.proximo span:first-child{font-weight:600}
+.gd-pz li.proximo em{color:var(--titulo);font-weight:600}
+.gd-pz li.passou{opacity:.5}
+body .gd-l3{grid-template-columns:1.4fr 1fr}
+@media (max-width:1100px){body .gd-l3{grid-template-columns:1fr}.gd-prio{grid-column:auto}}
+.gd-cap{display:block;margin:0 0 10px;font-size:var(--t-0);color:var(--tinta-fraca)}
+.gd-tipos+.gd-linhas{margin-top:auto}
+.gd-legenda+.gd-linhas{margin-top:auto}
+
+
+/* Cores do Acácia por cima do acabamento copiado: botão principal em tinta, destaque pistache. */
+body .botao.primario{background:#171A16;border-color:#171A16;color:#fff}
+body .botao.primario:hover:not([disabled]){background:#2A2F28;border-color:#2A2F28;color:#fff}
+.lateral #nav .nav-item[aria-current="true"] svg,.lateral :focus-visible{color:#9CCB8F;outline-color:#9CCB8F}
+:root[data-theme="dark"] body .botao.primario{background:#9CCB8F;border-color:#9CCB8F;color:#171A16}
