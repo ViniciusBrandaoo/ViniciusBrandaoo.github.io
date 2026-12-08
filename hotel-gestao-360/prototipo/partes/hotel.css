@@ -724,3 +724,10 @@ td.zero { color: var(--tinta-fraca); opacity: .55; }
   .lateral .capsula-popover { left: calc(100% + 12px); bottom: 0; top: auto; }
   .topo .tema { display: none; }
 }
+
+/* Abas do grupo no topo da página (as telas que saíram do menu lateral). */
+.pasta-abas { display: flex; gap: 22px; border-bottom: 1px solid var(--borda); margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; }
+.pasta-abas button { border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--tinta-media); padding: 0 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.pasta-abas button:hover { color: var(--tinta); }
+.pasta-abas button[aria-current="page"] { color: var(--tinta); font-weight: 600; border-bottom-color: #9CCB8F; }
+@media print { .pasta-abas { display: none !important; } }

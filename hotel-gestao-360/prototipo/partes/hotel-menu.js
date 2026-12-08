@@ -64,10 +64,15 @@
         (n > 0 ? '<span class="contador' + (m.chave === "contas" ? " urgente" : "") + '" aria-hidden="true"></span>' : "") + "</button></div>";
     };
     var vis = T.MODULOS.filter(function (m) { return !m.noMenuLateral && !m.oculto && T.podeVer(m.chave); });
+    // Cada grupo é um item só; as telas dele ficam em abas no topo da página.
     var html = vis.filter(function (m) { return m.grupo === "Visão geral"; }).map(item).join("");
     GRUPOS.forEach(function (g) {
       var f = vis.filter(function (m) { return m.grupo === g[0]; });
-      if (f.length) html += '<div class="nav-rotulo">' + U.esc(g[0]) + "</div>" + f.map(item).join("");
+      if (!f.length) return;
+      var ativo = f.some(function (m) { return m.chave === T.atual; });
+      var pend = f.some(function (m) { return (cont[m.chave] || 0) > 0; });
+      html += '<div class="lateral-item-caixa"><button type="button" class="nav-item" data-ir="' + f[0].chave + '"' + (ativo ? ' aria-current="true"' : "") + ">" +
+        U.iconeSvg(g[1]) + '<span class="dica">' + U.esc(g[0]) + "</span>" + (pend ? '<span class="contador" aria-hidden="true"></span>' : "") + "</button></div>";
     });
     nav.innerHTML = html;
     if (T.atualizarLarguraLateral) T.atualizarLarguraLateral();
@@ -128,7 +133,22 @@
     render0.apply(this, arguments);
     var fam = FAMILIAS.filter(function (f) { return f.some(function (p) { return p[0] === T.atual; }); })[0];
     var cont = U.el("conteudo");
-    if (!fam || !cont) return;
+    if (!cont) return;
+    // Abas do grupo (Dia a dia, Financeiro...): as telas que antes eram itens do menu.
+    var principal = PAI[T.atual] || T.atual;
+    var mod = T.MODULOS.find(function (x) { return x.chave === principal; });
+    var grupo = mod && GRUPOS.filter(function (g) { return g[0] === mod.grupo; })[0];
+    if (grupo) {
+      var irmas = grupo[2].filter(function (par) { return T.podeVer(par[0]); });
+      if (irmas.length > 1) {
+        var pa = document.createElement("nav");
+        pa.className = "pasta-abas"; pa.setAttribute("aria-label", grupo[0]);
+        pa.innerHTML = irmas.map(function (par) { return '<button type="button" data-ir="' + par[0] + '"' + (par[0] === principal ? ' aria-current="page"' : "") + ">" + U.esc(par[1]) + "</button>"; }).join("");
+        cont.insertBefore(pa, cont.firstChild);
+        U.todos("button[data-ir]", pa).forEach(function (b) { b.addEventListener("click", function () { T.ir(b.dataset.ir); }); });
+      }
+    }
+    if (!fam) return;
     var visiveis = fam.filter(function (p) { return T.podeVer(p[0]); });
     if (visiveis.length < 2) return;
     var abas = document.createElement("nav");
