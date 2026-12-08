@@ -51,6 +51,17 @@
   T.PAI_MENU = PAI;
   // Menu lateral no desenho do Gestor 360 (08/12/2026): lista única, sem seção que abre e fecha;
   // o nome de cada grupo vira um rótulo pequeno em cima dos itens.
+  // Itens do menu (08/12/2026): as telas do dia a dia ficam soltas; as parecidas viram abas de um item.
+  var MENU = [
+    ["Hospedagem", "hotel", [["hospedagem", "Hospedagem do Dia"]]],
+    ["Caixa", "financeiro", [["caixa", "Caixa do Dia"]]],
+    ["Café e Governança", "hotel", [["cafe", "Café da Manhã"], ["frigobar", "Frigobar"], ["governanca", "Governança"]]],
+    ["Contas a Pagar", "financeiro", [["contas", "Contas a Pagar"]]],
+    ["Empresas", "financeiro", [["empresas", "Empresas"]]],
+    ["Cartões e Fluxo", "financeiro", [["fluxo", "Fluxo de Caixa"], ["cartoes", "Cartões"]]],
+    ["Fechamento", "fechamento", [["pendencias", "Pendências"], ["conferencia", "Conferência"], ["fechamentomes", "Fechamento do Mês"]]],
+    ["Equipe", "pessoas", [["funcionarios", "Funcionários"], ["ponto", "Ponto e Diárias"], ["pagamentoshotel", "Pagamentos da Equipe"]]]
+  ];
   var ICONE_GRUPO = {};
   GRUPOS.forEach(function (g) { ICONE_GRUPO[g[0]] = g[1]; });
   var montar0 = function () {
@@ -66,13 +77,13 @@
     var vis = T.MODULOS.filter(function (m) { return !m.noMenuLateral && !m.oculto && T.podeVer(m.chave); });
     // Cada grupo é um item só; as telas dele ficam em abas no topo da página.
     var html = vis.filter(function (m) { return m.grupo === "Visão geral"; }).map(item).join("");
-    GRUPOS.forEach(function (g) {
-      var f = vis.filter(function (m) { return m.grupo === g[0]; });
+    MENU.forEach(function (g) {
+      var f = g[2].map(function (par) { return vis.find(function (m) { return m.chave === par[0]; }); }).filter(Boolean);
       if (!f.length) return;
       var ativo = f.some(function (m) { return m.chave === T.atual; });
       var pend = f.some(function (m) { return (cont[m.chave] || 0) > 0; });
       html += '<div class="lateral-item-caixa"><button type="button" class="nav-item" data-ir="' + f[0].chave + '"' + (ativo ? ' aria-current="true"' : "") + ">" +
-        U.iconeSvg(g[1]) + '<span class="dica">' + U.esc(g[0]) + "</span>" + (pend ? '<span class="contador" aria-hidden="true"></span>' : "") + "</button></div>";
+        U.iconeSvg(T.ICONES_MODULO[f[0].chave] || g[1]) + '<span class="dica">' + U.esc(g[0]) + "</span>" + (pend ? '<span class="contador" aria-hidden="true"></span>' : "") + "</button></div>";
     });
     nav.innerHTML = html;
     if (T.atualizarLarguraLateral) T.atualizarLarguraLateral();
@@ -136,8 +147,7 @@
     if (!cont) return;
     // Abas do grupo (Dia a dia, Financeiro...): as telas que antes eram itens do menu.
     var principal = PAI[T.atual] || T.atual;
-    var mod = T.MODULOS.find(function (x) { return x.chave === principal; });
-    var grupo = mod && GRUPOS.filter(function (g) { return g[0] === mod.grupo; })[0];
+    var grupo = MENU.filter(function (g) { return g[2].some(function (par) { return par[0] === principal; }); })[0];
     if (grupo) {
       var irmas = grupo[2].filter(function (par) { return T.podeVer(par[0]); });
       if (irmas.length > 1) {
