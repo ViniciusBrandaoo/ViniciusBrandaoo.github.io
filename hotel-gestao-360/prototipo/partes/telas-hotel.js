@@ -1063,10 +1063,43 @@
     if (!podeFinanceiro()) return "";
     var b = H.cobrancaDoMes(empresaId, comp), s = b ? H.statusBoleto(b, L.hoje()) : "";
     var id = empresaId + "|" + comp;
-    if (!b) return '<button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Registrar envio</button>';
+    var email = '<button class="botao miudo" data-acao="hotel-cobranca-email" data-id="' + id + '">E-mail</button> ';
+    if (!b) return email + '<button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Registrar envio</button>';
     if (s === "PAGO" || s === "CANCELADO") return '<span class="acoes-linha"><button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Editar</button></span>';
     return '<button class="botao miudo" data-acao="hotel-baixar-boleto" data-id="' + b.id + '">Marcar como pago</button> <button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Editar</button>';
   }
+  // Modelo do e-mail de faturamento (aprovado em 08/12/2026, a partir do modelo da Clarify).
+  // Os campos entre chaves são preenchidos com os dados da empresa e do mês.
+  H.MODELO_EMAIL_FATURAMENTO = {
+    assunto: "Acácia Hotel · Faturamento NF, boleto e hospedagens · {empresa} · {mes}",
+    corpo: "Prezados,\n\nBom dia!\n\nSegue em anexo a nota fiscal, o boleto e o demonstrativo das hospedagens de {mes}, com os extratos assinados pelos hóspedes, " +
+      "referente a {qtd} no valor total de {valor}{vencimento}.\n\nPor gentileza, conferir os documentos, acusar o recebimento e encaminhar para a quitação.\n\n" +
+      "Em caso de dúvida, estamos à disposição pelo (66) 99919-9084.\n\nDesde já agradeço.\n\nAtenciosamente,\nFinanceiro · Acácia Hotel"
+  };
+  T.acoes["hotel-cobranca-email"] = function (alvo) {
+    var partes = String(alvo).split("|"), empresaId = partes[0], comp = partes[1];
+    var c = H.consolidarEmpresa(empresaId, comp); if (!c) return;
+    var e = c.empresa, b = H.cobrancaDoMes(empresaId, comp);
+    var valor = (b && b.valor) || c.total, n = c.itens.length;
+    var dados = { empresa: e.nomeFantasia || e.razaoSocial, mes: mesBR(comp), qtd: n + (n === 1 ? " hospedagem" : " hospedagens"), valor: L.brl(valor),
+      vencimento: b && b.vencimento ? ", com vencimento em " + L.dataBR(b.vencimento) : "" };
+    var m = (L.estado.configHotel || {}).modeloEmailFaturamento || H.MODELO_EMAIL_FATURAMENTO;
+    var preencher = function (t) { return String(t).replace(/\{(\w+)\}/g, function (x, k) { return dados[k] != null ? dados[k] : x; }); };
+    var para = e.emailFinanceiro || e.emails || "";
+    U.abrirModal({ titulo: "E-mail de faturamento", sub: dados.empresa + " · " + dados.mes,
+      corpo: '<label class="campo"><span>Para</span><input id="fe-para" value="' + U.esc(para) + '"></label>' +
+        '<label class="campo"><span>Assunto</span><input id="fe-assunto" value="' + U.esc(preencher(m.assunto)) + '"></label>' +
+        '<label class="campo"><span>Mensagem</span><textarea id="fe-corpo" style="width:100%;min-height:260px">' + U.esc(preencher(m.corpo)) + "</textarea></label>" +
+        '<p class="secundario">Anexe a nota fiscal, o boleto e o PDF da cobrança (botão Ver PDF). Depois de enviar, use Registrar envio.' +
+        (b && b.vencimento ? "" : " Ainda sem vencimento: preencha em Registrar envio para ele entrar no texto.") + "</p>",
+      acoes: [
+        { rotulo: "Fechar", aoClicar: U.fecharModal },
+        { rotulo: "Copiar texto", aoClicar: function () { navigator.clipboard.writeText(U.el("fe-corpo").value).then(function () { U.avisar("Texto copiado."); }); } },
+        { rotulo: "Abrir no e-mail", classe: "primario", aoClicar: function () {
+          window.open("mailto:" + encodeURIComponent(U.el("fe-para").value) + "?subject=" + encodeURIComponent(U.el("fe-assunto").value) + "&body=" + encodeURIComponent(U.el("fe-corpo").value)); } }
+      ] });
+  };
+
   T.acoes["hotel-cobranca-enviar"] = function (alvo) {
     var partes = String(alvo).split("|"), empresaId = partes[0], comp = partes[1];
     var c = H.consolidarEmpresa(empresaId, comp); if (!c) return;
