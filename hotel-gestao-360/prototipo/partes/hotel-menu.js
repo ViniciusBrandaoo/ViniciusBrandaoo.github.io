@@ -49,7 +49,63 @@
   var PAI = {};
   FAMILIAS.forEach(function (f) { f.forEach(function (par) { PAI[par[0]] = f[0][0]; }); });
   T.PAI_MENU = PAI;
-  var montar0 = T.montarNav;
+  // Menu lateral no desenho do Gestor 360 (08/12/2026): lista única, sem seção que abre e fecha;
+  // o nome de cada grupo vira um rótulo pequeno em cima dos itens.
+  var ICONE_GRUPO = {};
+  GRUPOS.forEach(function (g) { ICONE_GRUPO[g[0]] = g[1]; });
+  var montar0 = function () {
+    var nav = U.el("nav");
+    if (!nav) return;
+    var cont = T.contadores();
+    var item = function (m) {
+      var n = cont[m.chave] || 0;
+      return '<div class="lateral-item-caixa"><button type="button" class="nav-item" data-ir="' + m.chave + '"' + (T.atual === m.chave ? ' aria-current="true"' : "") + ">" +
+        U.iconeSvg(T.ICONES_MODULO[m.chave] || ICONE_GRUPO[m.grupo] || "dashboard") + '<span class="dica">' + U.esc(m.nome) + "</span>" +
+        (n > 0 ? '<span class="contador' + (m.chave === "contas" ? " urgente" : "") + '" aria-hidden="true"></span>' : "") + "</button></div>";
+    };
+    var vis = T.MODULOS.filter(function (m) { return !m.noMenuLateral && !m.oculto && T.podeVer(m.chave); });
+    var html = vis.filter(function (m) { return m.grupo === "Visão geral"; }).map(item).join("");
+    GRUPOS.forEach(function (g) {
+      var f = vis.filter(function (m) { return m.grupo === g[0]; });
+      if (f.length) html += '<div class="nav-rotulo">' + U.esc(g[0]) + "</div>" + f.map(item).join("");
+    });
+    nav.innerHTML = html;
+    if (T.atualizarLarguraLateral) T.atualizarLarguraLateral();
+    U.todos("[data-ir]", nav).forEach(function (b) {
+      b.addEventListener("click", function () { if (T.fecharLateralMovel) T.fecharLateralMovel(); T.ir(b.dataset.ir); });
+    });
+    var logo = document.querySelector(".lateral-logo");
+    if (logo && !logo._ligado) { logo._ligado = true; logo.addEventListener("click", function () { if (T.fecharLateralMovel) T.fecharLateralMovel(); T.ir("dashboard"); }); }
+  };
+
+  // Rodapé da barra é só a engrenagem: quem está logado, telas de configuração, tema, Ajuda e Sair ficam dentro dela.
+  T.montarConfiguracoes = function () {
+    var botao = U.el("btn-config"), painel = U.el("popover-config");
+    if (!botao || !painel) return;
+    var itens = T.MODULOS.filter(function (m) { return m.noMenuLateral && !m.oculto && T.podeVer(m.chave); });
+    var nome = (U.el("app-nome") || {}).textContent || "", perfil = (U.el("app-perfil") || {}).textContent || "";
+    var tema = U.temaAtual ? U.temaAtual() : "claro";
+    painel.innerHTML = (nome ? '<div class="capsula-popover-titulo">' + U.esc(nome) + '</div><p class="capsula-popover-texto" style="padding-top:0">' + U.esc(perfil) + "</p><hr>" : "") +
+      (itens.length ? '<div class="capsula-popover-titulo">Configurações</div>' + itens.map(function (m) {
+        return '<button type="button" class="capsula-popover-item" data-ir="' + m.chave + '">' + U.esc(m.nome) + "</button>"; }).join("") + "<hr>" : "") +
+      '<div class="capsula-popover-titulo">Aparência</div><div class="capsula-popover-tema">' +
+      '<button type="button" data-tema="claro" aria-pressed="' + (tema === "claro") + '">Claro</button>' +
+      '<button type="button" data-tema="escuro" aria-pressed="' + (tema === "escuro") + '">Escuro</button></div><hr>' +
+      '<button type="button" class="capsula-popover-item" data-config="ajuda">Ajuda</button>' +
+      '<button type="button" class="capsula-popover-item" data-config="sair">Sair</button>';
+    var pop = U.ligarPopoverCapsula(botao, painel);
+    U.todos("[data-ir]", painel).forEach(function (b) { b.addEventListener("click", function () { pop.fechar(); T.ir(b.dataset.ir); }); });
+    U.todos("[data-tema]", painel).forEach(function (b) { b.addEventListener("click", function () {
+      if (U.aplicarTema) U.aplicarTema(b.dataset.tema, true);
+      U.todos("[data-tema]", painel).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }); });
+    U.todos("[data-config]", painel).forEach(function (b) { b.addEventListener("click", function () {
+      pop.fechar();
+      if (b.dataset.config === "sair") { if (T.acoes["sair"]) T.acoes["sair"](); return; }
+      U.abrirModal({ titulo: "Ajuda", corpo: '<p class="dica">Encontrou um número que não bate ou uma dúvida sobre o sistema? Fale direto com a Direção.</p>',
+        acoes: [{ rotulo: "Fechar", classe: "primario", aoClicar: U.fecharModal }] });
+    }); });
+    ["btn-ajuda", "btn-usuario", "btn-rapido"].forEach(function (id) { var c = U.el(id) && U.el(id).closest(".lateral-item-caixa"); if (c) c.style.display = "none"; });
+  };
   T.montarNav = function () {
     var real = T.atual;
     if (PAI[real]) T.atual = PAI[real];

@@ -805,6 +805,11 @@ H.faturadasDoMes = function (competencia) {
   return itens.sort(function (a, b) { return a.data.localeCompare(b.data) || String(a.apartamento).localeCompare(String(b.apartamento)); });
 };
 
+/** A cobrança do mês de uma empresa (título em "boletos" marcado com a competência). */
+H.cobrancaDoMes = function (empresaId, competencia) {
+  return (L.estado.boletos || []).filter(function (b) { return b.empresaId === empresaId && b.competencia === competencia && b.tipo === "COBRANCA_MES" && b.status !== "CANCELADO"; })[0] || null;
+};
+
 /** Consolida o faturado do mês por empresa: o que cobrar, o que já tem nota e o saldo. */
 H.consolidarEmpresa = function (empresaId, competencia) {
   var e = L.buscarPorId("empresas", empresaId);

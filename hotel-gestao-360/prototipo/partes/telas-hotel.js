@@ -977,6 +977,17 @@
       }
     }
 
+    var cobs = cons.map(function (c) { return H.cobrancaDoMes(c.empresa.id, comp); });
+    var nPagas = cobs.filter(function (b) { return b && H.statusBoleto(b, L.hoje()) === "PAGO"; }).length;
+    if (cons.length) html += U.painelHtml("Cobrança do mês", nPagas + " de " + cons.length + " empresa(s) pagaram", U.tabelaHtml([
+      { rotulo: "Empresa", conteudo: function (c) { return '<div class="principal">' + U.esc(nomeE(c.empresa)) + '</div><div class="secundario">' + c.itens.length + " hospedagem(ns)</div>"; } },
+      { rotulo: "Valor", direita: true, conteudo: function (c) { return "<strong>" + brl(c.total) + "</strong>"; } },
+      { rotulo: "Enviada em", conteudo: function (c) { var b = H.cobrancaDoMes(c.empresa.id, comp); return b && b.enviadoEm ? L.dataBR(b.enviadoEm) + (b.formaCobranca ? '<div class="secundario">' + U.esc(b.formaCobranca) + "</div>" : "") : "—"; } },
+      { rotulo: "Vencimento", conteudo: function (c) { var b = H.cobrancaDoMes(c.empresa.id, comp); return b && b.vencimento ? L.dataBR(b.vencimento) : "—"; } },
+      { rotulo: "Situação", conteudo: function (c) { return situacaoCobranca(H.cobrancaDoMes(c.empresa.id, comp)); } },
+      { rotulo: "", direita: true, conteudo: function (c) { return acoesCobranca(c.empresa.id, comp); } }
+    ], cons));
+
     cons.forEach(function (c) {
       var e = c.empresa;
       html += U.painelHtml(nomeE(e), c.itens.length + " hospedagem(ns) · " + brl(c.total) + (c.jaFaturado ? " · nota " + brl(c.jaFaturado) + " · saldo " + brl(c.saldoAFaturar) : ""), U.tabelaHtml([
@@ -1005,6 +1016,48 @@
       { rotulo: "", direita: true, conteudo: function (e) { return '<span class="acoes-linha"><button class="botao miudo" data-acao="hotel-empresa-ver" data-id="' + e.id + '">Regras</button> ' + botaoEditar("empresas", e) + "</span>"; } }
     ], todas, { tituloVazio: "Nenhuma empresa cadastrada" }));
     return html;
+  };
+
+  // ------------------------------------------------------------ cobrança do mês por empresa
+  // Uma cobrança por empresa e mês (guardada como título em "boletos"): quando foi enviada,
+  // por onde, vencimento e o pagamento. A baixa usa a mesma regra dos boletos (um recebimento só).
+  function situacaoCobranca(b) {
+    if (!b) return pastilha("atencao", "A cobrar");
+    var s = H.statusBoleto(b, L.hoje());
+    if (s === "PAGO") return pastilha("ok", "Pago") + (b.dataPagamento ? '<div class="secundario">em ' + L.dataBR(b.dataPagamento) + "</div>" : "");
+    if (s === "PARCIAL") return pastilha("atencao", "Pago em parte") + '<div class="secundario">falta ' + brl(H.saldoBoleto(b)) + "</div>";
+    if (s === "VENCIDO") return pastilha("critico", "Vencida");
+    if (s === "CANCELADO") return pastilha("neutro", "Cancelada");
+    return pastilha("info", "Enviada");
+  }
+  function acoesCobranca(empresaId, comp) {
+    if (!podeFinanceiro()) return "";
+    var b = H.cobrancaDoMes(empresaId, comp), s = b ? H.statusBoleto(b, L.hoje()) : "";
+    var id = empresaId + "|" + comp;
+    if (!b) return '<button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Registrar envio</button>';
+    if (s === "PAGO" || s === "CANCELADO") return '<span class="acoes-linha"><button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Editar</button></span>';
+    return '<button class="botao miudo" data-acao="hotel-baixar-boleto" data-id="' + b.id + '">Marcar como pago</button> <button class="botao miudo" data-acao="hotel-cobranca-enviar" data-id="' + id + '">Editar</button>';
+  }
+  T.acoes["hotel-cobranca-enviar"] = function (alvo) {
+    var partes = String(alvo).split("|"), empresaId = partes[0], comp = partes[1];
+    var c = H.consolidarEmpresa(empresaId, comp); if (!c) return;
+    var e = c.empresa, b = H.cobrancaDoMes(empresaId, comp);
+    U.abrirFormulario({ titulo: "Cobrança de " + mesBR(comp), sub: (e.nomeFantasia || e.razaoSocial) + " · " + brl(c.total), campos: [
+      { id: "enviadoEm", rotulo: "Enviada em", tipo: "data", obrigatorio: true, par: true },
+      { id: "formaCobranca", rotulo: "Enviada por", tipo: "select", opcoes: ["E-mail", "WhatsApp", "Entregue em mãos"].map(function (x) { return { valor: x, rotulo: x }; }) },
+      { id: "vencimento", rotulo: "Vencimento", tipo: "data", par: true },
+      { id: "valor", rotulo: "Valor cobrado", tipo: "moeda", obrigatorio: true },
+      { id: "notaFiscal", rotulo: "Nota fiscal (número)", par: true },
+      { id: "observacoes", rotulo: "Observações" }],
+      valores: { enviadoEm: (b && b.enviadoEm) || L.hoje(), formaCobranca: (b && b.formaCobranca) || "E-mail", vencimento: (b && b.vencimento) || "",
+        valor: (((b && b.valor) || c.total) / 100).toFixed(2), notaFiscal: (b && b.notaFiscal) || "", observacoes: (b && b.observacoes) || "" },
+      aoSalvar: function (v) {
+        var dados = { empresaId: empresaId, empresaNome: e.nomeFantasia || e.razaoSocial, competencia: comp, tipo: "COBRANCA_MES",
+          documento: "Hospedagens " + mesBR(comp), emissao: v.enviadoEm, enviadoEm: v.enviadoEm, formaCobranca: v.formaCobranca,
+          vencimento: v.vencimento || "", valor: v.valor, notaFiscal: v.notaFiscal || "", observacoes: v.observacoes || "" };
+        if (b) L.atualizar("boletos", b.id, dados); else L.criar("boletos", dados);
+        U.fecharModal(); T.renderizar(); U.avisar("Cobrança de " + (e.nomeFantasia || e.razaoSocial) + " registrada.");
+      } });
   };
 
   /** Liga a hospedagem à empresa (fica guardado no complemento da hospedagem). */
