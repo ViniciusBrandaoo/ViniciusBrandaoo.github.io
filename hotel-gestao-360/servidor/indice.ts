@@ -569,7 +569,9 @@ app.get<{ Params: { id: string } }>("/api/documentos/:id/arquivo", async (req, r
   exigirSessao(req);
   const doc = await buscarArquivoDocumento(req.params.id);
   if (!doc) return resp.code(404).send({ erro: "Documento não encontrado." });
-  resp.header("Content-Disposition", `attachment; filename="${encodeURIComponent(doc.nomeArquivo)}"`);
+  // `?ver=1` abre no navegador (o PDF da cobrança é para conferir antes de enviar); sem ele, baixa.
+  const ver = (req.query as Record<string, string> | undefined)?.ver === "1";
+  resp.header("Content-Disposition", `${ver ? "inline" : "attachment"}; filename="${encodeURIComponent(doc.nomeArquivo)}"`);
   resp.type(doc.mimeType || "application/octet-stream");
   return doc.bytes;
 });

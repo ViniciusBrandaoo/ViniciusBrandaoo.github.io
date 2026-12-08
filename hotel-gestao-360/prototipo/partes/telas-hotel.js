@@ -984,6 +984,7 @@
       { rotulo: "Valor", direita: true, conteudo: function (c) { return "<strong>" + brl(c.total) + "</strong>"; } },
       { rotulo: "Enviada em", conteudo: function (c) { var b = H.cobrancaDoMes(c.empresa.id, comp); return b && b.enviadoEm ? L.dataBR(b.enviadoEm) + (b.formaCobranca ? '<div class="secundario">' + U.esc(b.formaCobranca) + "</div>" : "") : "—"; } },
       { rotulo: "Vencimento", conteudo: function (c) { var b = H.cobrancaDoMes(c.empresa.id, comp); return b && b.vencimento ? L.dataBR(b.vencimento) : "—"; } },
+      { rotulo: "Documento", conteudo: function (c) { return docCobranca(c.empresa.id, comp); } },
       { rotulo: "Situação", conteudo: function (c) { return situacaoCobranca(H.cobrancaDoMes(c.empresa.id, comp)); } },
       { rotulo: "", direita: true, conteudo: function (c) { return acoesCobranca(c.empresa.id, comp); } }
     ], cons));
@@ -1021,6 +1022,34 @@
   // ------------------------------------------------------------ cobrança do mês por empresa
   // Uma cobrança por empresa e mês (guardada como título em "boletos"): quando foi enviada,
   // por onde, vencimento e o pagamento. A baixa usa a mesma regra dos boletos (um recebimento só).
+  // PDF que vai para a empresa (demonstrativo + extratos assinados), guardado em Documentos
+  // com as etiquetas "cobranca", id da empresa e mês. O último enviado é o que vale.
+  function pdfCobranca(empresaId, comp) {
+    var ds = (L.estado.documentos || []).filter(function (d) { var t = d.tags || []; return t.indexOf("cobranca") !== -1 && t.indexOf(empresaId) !== -1 && t.indexOf(comp) !== -1; });
+    return ds[ds.length - 1] || null;
+  }
+  function docCobranca(empresaId, comp) {
+    if (!T._docsCobranca && L.recarregarDocumentos && L.api) { T._docsCobranca = true; L.recarregarDocumentos().then(function () { if (T.atual === "empresas") T.renderizar(); }); }
+    var d = pdfCobranca(empresaId, comp);
+    var ver = d ? '<a class="botao miudo" href="/api/documentos/' + U.esc(d.id) + '/arquivo?ver=1" target="_blank" rel="noopener">Ver PDF</a>' : '<span class="secundario">sem PDF</span>';
+    var anexar = podeFinanceiro() && L.api ? ' <button class="botao miudo" data-acao="hotel-cobranca-pdf" data-id="' + empresaId + "|" + comp + '">' + (d ? "Trocar" : "Anexar PDF") + "</button>" : "";
+    return ver + anexar;
+  }
+  T.acoes["hotel-cobranca-pdf"] = function (alvo) {
+    var partes = String(alvo).split("|"), empresaId = partes[0], comp = partes[1];
+    var e = L.buscarPorId("empresas", empresaId); if (!e) return;
+    var nome = e.nomeFantasia || e.razaoSocial;
+    U.abrirFormulario({ titulo: "PDF da cobrança", sub: nome + " · " + mesBR(comp), campos: [
+      { id: "arquivo", rotulo: "Arquivo PDF (demonstrativo e extratos assinados)", tipo: "arquivo", obrigatorio: true }],
+      aoSalvar: function (v) {
+        L.api.enviarArquivo("/api/documentos", { titulo: "Cobrança " + mesBR(comp) + " · " + nome, tipo: "OUTRO", entidade: "escola", entidadeId: "",
+          dataVencimento: "", tags: ["cobranca", empresaId, comp].join(","), arquivo: v.arquivo })
+          .then(function () { U.fecharModal(); return L.recarregarDocumentos(); })
+          .then(function () { T.renderizar(); U.avisar("PDF da cobrança de " + nome + " guardado."); })
+          .catch(function (er) { U.avisar("Não foi possível guardar o PDF: " + ((er && er.message) || er)); });
+      } });
+  };
+
   function situacaoCobranca(b) {
     if (!b) return pastilha("atencao", "A cobrar");
     var s = H.statusBoleto(b, L.hoje());
