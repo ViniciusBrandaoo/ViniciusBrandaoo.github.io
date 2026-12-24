@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,20069,t=>{"use strict";t.S([48216,"StudioEnvironment,M,default,U,dress,w",0,20365,"invalidate,f"])},69674,function(t){t.n(t.i(20069))}]);
